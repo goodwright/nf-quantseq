@@ -109,6 +109,10 @@ workflow GENERATE_COUNT_TABLE {
     emit:
     bam      = STAR_ALIGN.out.bam_sorted
     bai      = SAMTOOLS_INDEX.out.bai
+    log_final   = STAR_ALIGN.out.log_final                                          // channel: [ val(meta), path(Log.final.out) ]
+    gene_counts = STAR_ALIGN.out.tab.map{ meta, files ->
+        [ meta, (files instanceof List ? files : [files]).find{ it.name.endsWith('ReadsPerGene.out.tab') } ]
+    }                                                                               // channel: [ val(meta), path(ReadsPerGene.out.tab) ]
     counts   = BEDTOOLS_WINDOW.out.overlap     // channel: [ val(meta), path(PAS counts bed) ]
     bedgraph = BEDGRAPHCONVERT_AWK.out.file    // channel: [ val(meta), path(signed counts bedgraph) ]
 }

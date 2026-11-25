@@ -6,6 +6,7 @@ include { STAR_ALIGN } from '../modules/nf-core/modules/star/align/main.nf'
 include { POLYA_COVERAGE } from '../subworkflows/local/polya_coverage.nf'
 include { GENERATE_COUNT_TABLE } from '../subworkflows/local/generate_count_table.nf'
 include { APA_QUANTIFY } from '../modules/local/apa_quantify.nf'
+include { QC_SUMMARY } from '../modules/local/qc_summary.nf'
 
 workflow QUANTSEQ {
 
@@ -106,6 +107,24 @@ workflow QUANTSEQ {
         gtf_gunzip,
         fai,
         POLYA_COVERAGE.out.polya_bed
+    )
+
+    // ==========
+    // Per-sample QC summary (one table, metadata-schema column names, qc_pass)
+    // ==========
+
+    def by_sample = { ch -> ch.map{ meta, f -> [ meta.sample, f ] } }
+    by_sample(CUTADAPT_ADAPTERS.out.log)
+        .join( by_sample(GENERATE_COUNT_TABLE.out.log_final) )
+        .join( by_sample(GENERATE_COUNT_TABLE.out.gene_counts) )
+        .join( by_sample(GENERATE_COUNT_TABLE.out.counts) )
+        .toSortedList{ a, b -> a[0] <=> b[0] }
+        .map{ rows -> [ rows.collect{ it[0] }, rows.collect{ it[1] }, rows.collect{ it[2] }, rows.collect{ it[3] }, rows.collect{ it[4] } ] }
+        .set{ ch_qc_input }
+
+    QC_SUMMARY(
+        ch_qc_input,
+        gtf_gunzip
     )
 
     // ==========

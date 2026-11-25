@@ -58,6 +58,26 @@ chromosome names (`chr1`, ...), as GENCODE does.
 | `--apa_min_pas_reads` | 10 | Min reads per PAS summed over samples |
 | `--apa_min_gene_reads` | 10 | Min reads per gene per sample for gene-level metrics |
 | `--apa_utr3_only` | true | Gene-level APA metrics from 3' UTR PAS only |
+| `--qc_min_unique_reads` / `--qc_min_pct_unique` / `--qc_min_strand_frac` / `--qc_min_genes` | 1M / 60 / 0.8 / 8000 | QC pass thresholds |
+
+## QC summary
+
+`QC_SUMMARY` (`bin/qc_summary.R`) writes `results/qc/quantseq.qc_summary.tsv`, one
+row per sample, using the metadata-schema column names where they exist:
+raw reads (cutadapt), reads after trimming, uniquely mapped reads, `pct_mapped`,
+`pct_uniquely_mapped`, `pct_multimapped`, `pct_rRNA` (reads on rRNA/Mt_rRNA
+genes as a % of gene-assigned reads), genes detected, strand specificity and
+`inferred_strandedness` (from STAR `ReadsPerGene.out.tab`), reads in PAS
+clusters, `qc_pass` and `qc_notes`.
+
+`qc_pass` is true only if all of these hold (defaults, all settable):
+`--qc_min_unique_reads 1000000`, `--qc_min_pct_unique 60`,
+`--qc_min_strand_frac 0.8`, `--qc_min_genes 8000`.
+
+Caveats: STAR keeps uniquely mapped reads only (`--outFilterMultimapNmax 1`),
+so multi-copy rRNA is under-counted in `pct_rRNA`. `pct_duplication` is
+reported as NA: without UMIs, duplicate rates on 3' end data mostly reflect
+expression, not PCR duplication.
 
 ## APA quantification
 

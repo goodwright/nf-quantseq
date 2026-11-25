@@ -172,9 +172,46 @@
                     "default": 0.3
                 }
             }
+        },
+        {
+            "name": "QC thresholds",
+            "description": "A sample gets qc_pass = true only if all thresholds are met.",
+            "advanced": true,
+            "params": {
+                "qc_min_unique_reads": {
+                    "name": "Min uniquely mapped reads",
+                    "type": "number",
+                    "default": 1000000,
+                    "description": "Minimum uniquely mapped reads."
+                },
+                "qc_min_pct_unique": {
+                    "name": "Min % uniquely mapped",
+                    "type": "number",
+                    "default": 60,
+                    "description": "Minimum % of reads entering alignment that map uniquely."
+                },
+                "qc_min_strand_frac": {
+                    "name": "Min strand specificity",
+                    "type": "number",
+                    "default": 0.8,
+                    "description": "Minimum fraction of gene-assigned reads on the dominant strand."
+                },
+                "qc_min_genes": {
+                    "name": "Min genes detected",
+                    "type": "number",
+                    "default": 8000,
+                    "description": "Minimum genes with at least one read."
+                }
+            }
         }
     ],
     "outputs": [
+        {
+            "name": "QC summary",
+            "description": "One row per sample: raw/trimmed/mapped reads, % uniquely mapped, % rRNA, inferred strandedness, genes detected, qc_pass and qc_notes (metadata-schema column names).",
+            "filetype": "qc_summary.tsv",
+            "process": "QC_SUMMARY"
+        },
         {
             "name": "PolyA site clusters",
             "description": "Merged, internal-priming-filtered polyA site clusters annotated with gene and region.",
@@ -234,6 +271,12 @@
             "description": "Per gene and sample: distal usage, log2 distal/proximal ratio and weighted mean PAS position.",
             "filetype": "gene_apa.tsv",
             "process": "APA_QUANTIFY"
+        },
+        {
+            "name": "STAR alignment logs and gene counts",
+            "description": "STAR Log.final.out and ReadsPerGene.out.tab per sample.",
+            "filetype": "out",
+            "process": "GENERATE_COUNT_TABLE:STAR_ALIGN"
         }
     ]
 }
