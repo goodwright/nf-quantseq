@@ -24,6 +24,7 @@ process RANDOM_PRIMING {
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
     """
+    export MPLCONFIGDIR=\$PWD/.matplotlib
     remove_random_priming.py \
         --bg_pos $pos_bedgraph \
         --bg_neg $neg_bedgraph \

@@ -97,12 +97,6 @@
             "description": "PolyA site calling and APA quantification options.",
             "advanced": false,
             "params": {
-                "org": {
-                    "name": "Organism",
-                    "description": "Not needed: internal priming removal reads sequence from the genome FASTA, so any assembly works (e.g. GRCh38, GRCm39). Kept for command-line runs without a FASTA.",
-                    "type": "string",
-                "required": false
-                },
                 "ensembl": {
                     "name": "Ensembl annotation",
                     "description": "Set if the GTF is from Ensembl rather than GENCODE (affects gene_type/gene_biotype parsing).",
