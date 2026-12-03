@@ -1,12 +1,11 @@
 process RANDOM_PRIMING {
     tag "$meta.id"
-    label 'process_medium'
+    label 'process_low'
 
-    // conda (params.enable_conda ? 'bioconda::cutadapt=3.4' : null)
-    // container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-    //     'https://depot.galaxyproject.org/singularity/cutadapt:3.4--py39h38f01e4_1' :
-    //     'quay.io/biocontainers/cutadapt:3.4--py37h73a75cf_1' }"
-    container 'docker.io/amchakrabarti/nf-quantseq:latest'
+    // remove_random_priming.py needs only Python 3 and, for its QC plots, matplotlib
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'https://depot.galaxyproject.org/singularity/matplotlib:3.5.1' :
+        'quay.io/biocontainers/matplotlib:3.5.1' }"
 
     input:
     tuple val(meta), path(pos_bedgraph)
@@ -25,11 +24,11 @@ process RANDOM_PRIMING {
     def args = task.ext.args ?: ''
     prefix = task.ext.prefix ?: "${meta.id}"
     """
-    remove_random_priming.R \
+    export MPLCONFIGDIR=\$PWD/.matplotlib
+    remove_random_priming.py \
         --bg_pos $pos_bedgraph \
         --bg_neg $neg_bedgraph \
         --output ${prefix}.bed \
-        --cores ${task.cpus} \
         --fasta $fasta \
         --fasta_fai $fasta_fai \
         $args \
@@ -37,7 +36,7 @@ process RANDOM_PRIMING {
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
-        nf-quantseq: dev
+        python: \$(python --version | sed 's/Python //')
     END_VERSIONS
     """
 }
