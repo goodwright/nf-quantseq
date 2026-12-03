@@ -11,6 +11,8 @@ process RANDOM_PRIMING {
     input:
     tuple val(meta), path(pos_bedgraph)
     tuple val(meta), path(neg_bedgraph)
+    path fasta
+    path fasta_fai
 
     output:
     tuple val(meta), path("${prefix}.artefactsannotated.bed")       , emit: artefactsannotated_bed
@@ -28,6 +30,8 @@ process RANDOM_PRIMING {
         --bg_neg $neg_bedgraph \
         --output ${prefix}.bed \
         --cores ${task.cpus} \
+        --fasta $fasta \
+        --fasta_fai $fasta_fai \
         $args \
         > remove_random_priming.log 2>&1
 

@@ -17,19 +17,24 @@ option_list <- list(make_option(c("", "--bg_pos"), action = "store", type = "cha
                     make_option(c("", "--apa"), action = "store", type = "character", help = "Threshold for sites with alternative polyA signal"),
                     make_option(c("", "--nopas"), action = "store", type = "character", help = "Threshold for sites with no polyA signal"),
                     make_option(c("", "--clusterdist"), action = "store", type = "character", help = "Distance within which to cluster pA sites"),
-                    make_option(c("", "--org"), action = "store", type = "character", help = "Organism [human, mouse, rat]"),
+                    make_option(c("", "--org"), action = "store", type = "character", help = "Organism [human, mouse, rat]; only used without --fasta (BSgenome hg38/mm10/rn6)"),
+                    make_option(c("", "--fasta"), action = "store", type = "character", help = "Genome FASTA the reads were aligned to; window sequences are read from it (preferred over --org)"),
+                    make_option(c("", "--fasta_fai"), action = "store", type = "character", help = "samtools faidx index of --fasta (built if not given)"),
                     make_option(c("", "--cores"), action = "store", type = "integer", help = "Numer of processors"))
 opt_parser = OptionParser(option_list = option_list)
 opt <- parse_args(opt_parser)
 
-if(length(opt) != 11) {
+required <- c("bg_pos", "bg_neg", "output", "minreads", "pas", "apa", "nopas", "clusterdist", "cores")
+missing <- required[!required %in% names(opt)]
+if(length(missing) > 0) {
   print_help(opt_parser)
-  stop("Not enough arguments.")
+  stop("Missing arguments: ", paste0("--", missing, collapse = ", "))
 }
 
-if(!opt$org %in% c("human", "mouse", "rat")) {
+use_fasta <- !is.null(opt$fasta)
+if(!use_fasta && !isTRUE(opt$org %in% c("human", "mouse", "rat"))) {
   print_help(opt_parser)
-  stop("--org should be one of [human, mouse, rat].")
+  stop("Give --fasta, or --org as one of [human, mouse, rat].")
 }
 
 # ==========
@@ -40,9 +45,13 @@ suppressPackageStartupMessages(library(data.table))
 suppressPackageStartupMessages(library(rtracklayer))
 suppressPackageStartupMessages(library(GenomicFeatures))
 suppressPackageStartupMessages(library(GenomicRanges))
-suppressPackageStartupMessages(library(BSgenome.Hsapiens.UCSC.hg38))
-suppressPackageStartupMessages(library(BSgenome.Mmusculus.UCSC.mm10))
-suppressPackageStartupMessages(library(BSgenome.Rnorvegicus.UCSC.rn6))
+suppressPackageStartupMessages(library(Biostrings))
+suppressPackageStartupMessages(library(Rsamtools))
+if(!use_fasta) {
+  if(opt$org == "human") suppressPackageStartupMessages(library(BSgenome.Hsapiens.UCSC.hg38))
+  if(opt$org == "mouse") suppressPackageStartupMessages(library(BSgenome.Mmusculus.UCSC.mm10))
+  if(opt$org == "rat") suppressPackageStartupMessages(library(BSgenome.Rnorvegicus.UCSC.rn6))
+}
 suppressPackageStartupMessages(library(ggplot2))
 suppressPackageStartupMessages(library(scales))
 suppressPackageStartupMessages(library(ggthemes))
@@ -72,19 +81,43 @@ message(length(polya.gr), " out of ", length(bg), " remaining")
 
 message("Getting 120 nt window sequence")
 
-sls <- seqlevelsStyle(polya.gr)[1]
+if(use_fasta) {
 
-seqlevelsStyle(polya.gr) <- "UCSC"
-polya.gr <- keepStandardChromosomes(polya.gr, pruning.mode = "coarse")
+  # Read windows from the genome FASTA the reads were aligned to, so any assembly
+  # (e.g. GRCm39) works and chromosome names need no conversion.
+  fa <- if(is.null(opt$fasta_fai)) FaFile(opt$fasta) else FaFile(opt$fasta, index = opt$fasta_fai)
+  if(!file.exists(index(fa))) indexFa(fa)
+  fa.lengths <- seqlengths(fa)
 
-polya.120.gr <- resize(resize(polya.gr, width = 1, fix = "end"), width = 121, fix = "center") # fix end of polya region
+  polya.gr <- polya.gr[as.character(seqnames(polya.gr)) %in% names(fa.lengths)]
+  polya.120.gr <- resize(resize(polya.gr, width = 1, fix = "end"), width = 121, fix = "center") # fix end of polya region
 
-# Get sequence for that region
-if(opt$org == "human") { polya.gr$sequence <- getSeq(Hsapiens, polya.120.gr) }
-if(opt$org == "mouse") { polya.gr$sequence <- getSeq(Mmusculus, polya.120.gr) }
-if(opt$org == "rat") { polya.gr$sequence <- getSeq(Rnorvegicus, polya.120.gr) }
+  # Drop the rare sites whose window runs off a chromosome end
+  inside <- start(polya.120.gr) >= 1 & end(polya.120.gr) <= fa.lengths[as.character(seqnames(polya.120.gr))]
+  if(any(!inside)) message(sum(!inside), " sites dropped: 121 nt window outside the chromosome")
+  polya.gr <- polya.gr[inside]
+  polya.120.gr <- polya.120.gr[inside]
 
-seqlevelsStyle(polya.gr) <- sls
+  # getSeq on a FaFile returns the reverse complement for minus-strand ranges
+  polya.gr$sequence <- getSeq(fa, polya.120.gr)
+
+} else {
+
+  sls <- seqlevelsStyle(polya.gr)[1]
+
+  seqlevelsStyle(polya.gr) <- "UCSC"
+  polya.gr <- keepStandardChromosomes(polya.gr, pruning.mode = "coarse")
+
+  polya.120.gr <- resize(resize(polya.gr, width = 1, fix = "end"), width = 121, fix = "center") # fix end of polya region
+
+  # Get sequence for that region
+  if(opt$org == "human") { polya.gr$sequence <- getSeq(Hsapiens, polya.120.gr) }
+  if(opt$org == "mouse") { polya.gr$sequence <- getSeq(Mmusculus, polya.120.gr) }
+  if(opt$org == "rat") { polya.gr$sequence <- getSeq(Rnorvegicus, polya.120.gr) }
+
+  seqlevelsStyle(polya.gr) <- sls
+
+}
 
 # ==========
 # A content

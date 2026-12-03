@@ -99,10 +99,9 @@
             "params": {
                 "org": {
                     "name": "Organism",
-                    "description": "Organism used for polyA signal scanning during internal priming removal. One of 'human', 'mouse' or 'rat' (BSgenome UCSC hg38/mm10/rn6; genome FASTA must use UCSC-style chromosome names).",
+                    "description": "Not needed: internal priming removal reads sequence from the genome FASTA, so any assembly works (e.g. GRCh38, GRCm39). Kept for command-line runs without a FASTA.",
                     "type": "string",
-                    "required": true,
-                    "default": "human"
+                "required": false
                 },
                 "ensembl": {
                     "name": "Ensembl annotation",
