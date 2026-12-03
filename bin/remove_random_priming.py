@@ -144,6 +144,137 @@ BREAKS = [i * 0.1 for i in range(11)]
 BREAKS[-1] = min(BREAKS[-1], 1.0)
 
 
+# ==========
+# GenomeInfoDb 1.30.1 rankSeqlevels(): the "natural" chromosome order that
+# GenomicRanges::makeGRangesFromDataFrame() gives the seqlevels of the ranges it
+# builds. The R script numbers its PAS clusters in this order.
+# ==========
+
+ROMAN_VALUES = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+
+
+def _roman2numeric(x):
+    """utils:::.roman2numeric for one string; None for NA."""
+    if not x:
+        return None
+    y = x.upper()
+    for a, b in (("CM", "DCCCC"), ("CD", "CCCC"), ("XC", "LXXXX"), ("XL", "XXXX"), ("IX", "VIIII"), ("IV", "IIII")):
+        y = y.replace(a, b)
+    if not re.fullmatch(r"M{0,3}D?C{0,4}L?X{0,4}V?I{0,4}", y):
+        return None
+    return sum(ROMAN_VALUES[c] for c in y)
+
+
+def _is_roman(x):
+    return _roman2numeric(x) is not None and x.upper() == x
+
+
+def _nb_part(x):
+    return re.match(r"[0-9]*", x).group(0)
+
+
+def _is_short_nb(x, abc=""):
+    return re.fullmatch("[1-9][0-9]*" + abc, x, re.DOTALL) is not None and len(_nb_part(x)) <= 6
+
+
+def _factor_codes(values):
+    """as.integer(factor(values)) in the C locale"""
+    levels = sorted(set(values))
+    code = {v: i + 1 for i, v in enumerate(levels)}
+    return [code[v] for v in values]
+
+
+def rank_seqlevels(seqnames):
+    """Rank (1-based) of each name in seqnames, as GenomeInfoDb:::rankSeqlevels(seqnames)."""
+    seqlevels = sorted(set(seqnames))
+    prov = [None] * len(seqlevels)
+    last = [0]
+
+    def assign(idx, ints=None):
+        if ints is None:
+            ints = [0] * len(idx)
+        lo = min(ints)
+        new = [last[0] + v - lo + 1 for v in ints]
+        for i, v in zip(idx, new):
+            prov[i] = v
+        last[0] = max(new)
+
+    def supergroup(prefix):
+        sgidx = [i for i, s in enumerate(seqlevels) if prov[i] is None and s[:len(prefix)] == prefix]
+        if not sgidx:
+            return
+        suf = [seqlevels[i][len(prefix):] for i in sgidx]
+        n = len(suf)
+        is_nb = [_is_short_nb(x) for x in suf]
+        sfx = {c: [_is_short_nb(x, c) for x in suf] for c in "AaBbLR"}
+        is_nbws = [is_nb[k] or any(sfx[c][k] for c in "AaBbLR") for k in range(n)]
+        is_nbxxx = [_is_short_nb(x, ".*") and not is_nbws[k] for k, x in enumerate(suf)]
+        is_W = [x == "W" for x in suf]
+        is_Z = [x == "Z" for x in suf]
+        is_X = [x == "X" for x in suf]
+        is_Y = [x == "Y" for x in suf]
+        x_sexual = (any(is_Y) or any(is_nbws) or any(is_nbxxx)) if any(is_X) else True
+        is_sex = [v and x_sexual for v in is_X]
+        is_roman = [_is_roman(x) and not is_sex[k] for k, x in enumerate(suf)]
+        is_U = [x == "U" for x in suf]
+        is_MT = [x == "MT" for x in suf]
+        is_M = [x == "M" for x in suf]
+        pre = lambda p: [x[:len(p)] == p for x in suf]
+        is_Wxxx = [a and not is_W[k] and not is_roman[k] for k, a in enumerate(pre("W"))]
+        is_Zxxx = [a and not is_Z[k] and not is_roman[k] for k, a in enumerate(pre("Z"))]
+        is_Xxxx = [a and not is_X[k] and not is_roman[k] for k, a in enumerate(pre("X"))]
+        is_Yxxx = [a and not is_Y[k] and not is_roman[k] for k, a in enumerate(pre("Y"))]
+        is_Uxxx = [a and not is_U[k] and not is_roman[k] for k, a in enumerate(pre("U"))]
+        is_MTxxx = [a and not is_MT[k] and not is_roman[k] for k, a in enumerate(pre("MT"))]
+        is_Mxxx = [a and not is_M[k] and not is_MT[k] and not is_MTxxx[k] and not is_roman[k]
+                   for k, a in enumerate(pre("M"))]
+        is_xxx = [not (is_roman[k] or is_nbws[k] or is_W[k] or is_Z[k] or is_sex[k] or is_Y[k] or is_U[k]
+                       or is_M[k] or is_MT[k] or is_nbxxx[k] or is_Wxxx[k] or is_Zxxx[k] or is_Xxxx[k]
+                       or is_Yxxx[k] or is_Uxxx[k] or is_Mxxx[k] or is_MTxxx[k]) for k in range(n)]
+        sel = lambda mask: [k for k in range(n) if mask[k]]
+
+        k = sel(is_roman)
+        if k:
+            assign([sgidx[j] for j in k], [_roman2numeric(suf[j]) for j in k])
+        k = sel(is_nbws)
+        if k:
+            ints = []
+            for j in k:
+                x = suf[j]
+                if is_nb[j]:
+                    ints.append(7 * int(x))
+                else:
+                    for off, c in enumerate("AaBbLR", start=1):
+                        if sfx[c][j]:
+                            ints.append(7 * int(x[:-1]) + off)
+                            break
+            assign([sgidx[j] for j in k], ints)
+        for mask in (is_W, is_Z, is_sex, is_Y, is_U, is_M, is_MT):
+            k = sel(mask)
+            if k:
+                assign([sgidx[j] for j in k])
+        k = sel(is_nbxxx)
+        if k:
+            ints1 = [int(_nb_part(suf[j])) for j in k]
+            ints2 = _factor_codes([suf[j][len(_nb_part(suf[j])):] for j in k])
+            m = max(ints2) + 1
+            assign([sgidx[j] for j in k], [m * a + b for a, b in zip(ints1, ints2)])
+        for mask, drop in ((is_Wxxx, 1), (is_Zxxx, 1), (is_Xxxx, 1), (is_Yxxx, 1), (is_Uxxx, 1),
+                           (is_Mxxx, 1), (is_MTxxx, 2)):
+            k = sel(mask)
+            if k:
+                assign([sgidx[j] for j in k], _factor_codes([suf[j][drop:] for j in k]))
+        k = sel(is_xxx)
+        if k:
+            assign([sgidx[j] for j in k], _factor_codes([suf[j] for j in k]))
+
+    for prefix in ("CHR", "chr", "CH", "ch", ""):
+        supergroup(prefix)
+    order = sorted(range(len(seqlevels)), key=lambda i: prov[i])        # order(): stable
+    level_rank = {seqlevels[i]: r + 1 for r, i in enumerate(order)}
+    return [level_rank[s] for s in seqnames]
+
+
 def msg(*parts):
     print(*parts, sep="", file=sys.stderr, flush=True)
 
@@ -378,10 +509,13 @@ def main():
 
     # reduce(min.gapwidth = clusterdist): per chromosome and strand, ranges whose gap
     # (next start - current end - 1) is below min.gapwidth are merged. Clusters are
-    # numbered in reduce()'s order: chromosome, strand (+ then -), start.
+    # numbered in reduce()'s order: chromosome, strand (+ then -), start, where the
+    # chromosome order is rankSeqlevels() of the seqlevels, as GRanges(<data.table>)
+    # re-sorts them.
+    natural = dict(zip(levels, rank_seqlevels(levels)))
     by_group = {}
     for r in filtered:
-        by_group.setdefault((rank[r[0]], 0 if r[4] == "+" else 1), []).append(r)
+        by_group.setdefault((natural[r[0]], 0 if r[4] == "+" else 1), []).append(r)
     cluster_of = {}
     n_clusters = 0
     for key in sorted(by_group):
