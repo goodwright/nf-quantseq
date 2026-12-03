@@ -45,7 +45,6 @@ workflow QUANTSEQ {
     def gtf_path   = params.gtf   ?: WorkflowMain.getGenomeAttribute(params, 'gtf')
     if (!fasta_path) { exit 1, "Required parameter not specified: --fasta (or --genome)" }
     if (!gtf_path)   { exit 1, "Required parameter not specified: --gtf" }
-    if (!params.org) { exit 1, "Required parameter not specified: --org (human, mouse or rat)" }
 
     // ==========
     // Genome preparation (skipped step-by-step when pre-built files are given,
@@ -94,7 +93,9 @@ workflow QUANTSEQ {
 
     POLYA_COVERAGE(
         collected_reads,
-        gtf_gunzip
+        gtf_gunzip,
+        PREPARE_GENOME.out.fasta,
+        fai
     )
 
     // ==========

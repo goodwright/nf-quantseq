@@ -10,6 +10,8 @@ workflow POLYA_COVERAGE {
     take:
     read_list
     gtf
+    fasta      // genome FASTA (uncompressed), window sequences for internal priming removal
+    fasta_fai  // its samtools faidx index
 
     main:
 
@@ -32,7 +34,9 @@ workflow POLYA_COVERAGE {
 
     RANDOM_PRIMING(
         BEDTOOLS_GENOMECOV_POS.out.genomecov,
-        BEDTOOLS_GENOMECOV_NEG.out.genomecov
+        BEDTOOLS_GENOMECOV_NEG.out.genomecov,
+        fasta,
+        fasta_fai
     )
 
     ANNOTATE_POLYA_SITES(

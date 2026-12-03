@@ -42,7 +42,6 @@ nextflow run main.nf -profile docker \
     --gtf gencode.v44.annotation.gtf.gz \
     --star_index genome_prep/genome/index/star \
     --fasta_fai genome_prep/genome/GRCh38.primary_assembly.genome.fa.fai \
-    --org human \
     --outdir results
 ```
 
@@ -50,9 +49,11 @@ nextflow run main.nf -profile docker \
 format Flow generates) or a FASTQ glob such as `'testdata/*.fastq.gz'`. QuantSeq
 REV is processed single-end, so `fastq_2` is ignored with a warning.
 
-`--org` (`human`, `mouse` or `rat`) selects the BSgenome used for polyA signal
-scanning (UCSC hg38/mm10/rn6), so the genome FASTA must use UCSC-style
-chromosome names (`chr1`, ...), as GENCODE does.
+Internal priming removal reads the sequence around each polyA site from the genome
+FASTA given with `--fasta` (and its index), so any assembly and chromosome naming
+works, e.g. GRCh38 or GRCm39 from Ensembl or GENCODE. `--org` (`human`, `mouse` or
+`rat`) is no longer needed; it only matters when `remove_random_priming.R` is run by
+hand without `--fasta`, where it selects BSgenome hg38/mm10/rn6.
 
 ## Key parameters
 
