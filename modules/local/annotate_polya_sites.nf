@@ -6,7 +6,7 @@ process ANNOTATE_POLYA_SITES {
     // container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
     //     'https://depot.galaxyproject.org/singularity/cutadapt:3.4--py39h38f01e4_1' :
     //     'quay.io/biocontainers/cutadapt:3.4--py37h73a75cf_1' }"
-    container 'amchakrabarti/nf-quantseq'
+    container 'docker.io/amchakrabarti/nf-quantseq:latest'
 
     input:
     tuple val(meta), path(bed)
