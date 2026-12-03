@@ -33,7 +33,7 @@ process RANDOM_PRIMING {
         --fasta $fasta \
         --fasta_fai $fasta_fai \
         $args \
-        > remove_random_priming.log 2>&1
+        2>&1 | tee remove_random_priming.log >&2
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

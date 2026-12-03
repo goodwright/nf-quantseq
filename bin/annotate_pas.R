@@ -104,7 +104,7 @@ ol.dt <- as.data.table(findOverlaps(multi.utr3, utr3.gr))
 # Next annotated based on hierarchy: protein coding, confidence level, length
 
 cl <- makeForkCluster(cl = opt$threads)
-multi.utr3$gene_id <- parSapply(cl = cl, 1:length(multi.utr3), function(i) {
+multi.utr3$gene_id <- as.character(parSapply(cl = cl, seq_along(multi.utr3), function(i) {
   
   matching.genes <- utr3.gr[ol.dt[queryHits == i]$subjectHits]
   matching.genes <- genes.gr[genes.gr$gene_id %in% matching.genes$gene_id]
@@ -124,7 +124,7 @@ multi.utr3$gene_id <- parSapply(cl = cl, 1:length(multi.utr3), function(i) {
   matching.genes <- matching.genes[order(width(matching.genes), decreasing = TRUE)]
   return(matching.genes$gene_id[1])
   
-})
+}))
 stopCluster(cl)
 
 message(length(multi.utr3), " out of ", length(bed), " annotated from multiple 3' UTR hits")
@@ -148,7 +148,7 @@ multi.no.utr3 <-  no.utr3[countOverlaps(no.utr3, extended.utr3.gr) > 1]
 ol.dt <- as.data.table(findOverlaps(multi.no.utr3, extended.utr3.gr))
 
 cl <- makeForkCluster(cl = opt$threads)
-multi.no.utr3$gene_id <- parSapply(cl = cl, 1:length(multi.no.utr3), function(i) {
+multi.no.utr3$gene_id <- as.character(parSapply(cl = cl, seq_along(multi.no.utr3), function(i) {
   
   matching.genes <- extended.utr3.gr[ol.dt[queryHits == i]$subjectHits]
   matching.genes <- genes.gr[genes.gr$gene_id %in% matching.genes$gene_id]  
@@ -167,7 +167,7 @@ multi.no.utr3$gene_id <- parSapply(cl = cl, 1:length(multi.no.utr3), function(i)
   matching.genes <- matching.genes[order(width(matching.genes), decreasing = TRUE)]
   return(matching.genes$gene_id[1])
   
-})
+}))
 stopCluster(cl)
 
 message(length(single.no.utr3) + length(multi.no.utr3), " out of ", length(bed), " annotated with extended 3' UTR hits")
@@ -200,7 +200,7 @@ multi.gene <- remaining[countOverlaps(remaining, genes.gr) > 1]
 ol.dt <- as.data.table(findOverlaps(multi.gene, genes.gr))
 
 cl <- makeForkCluster(cl = opt$threads)
-multi.gene$gene_id <- parSapply(cl = cl, 1:length(multi.gene), function(i) {
+multi.gene$gene_id <- as.character(parSapply(cl = cl, seq_along(multi.gene), function(i) {
   
   matching.genes <- genes.gr[ol.dt[queryHits == i]$subjectHits]
   
@@ -218,7 +218,7 @@ multi.gene$gene_id <- parSapply(cl = cl, 1:length(multi.gene), function(i) {
   matching.genes <- matching.genes[order(width(matching.genes), decreasing = TRUE)]
   return(matching.genes$gene_id[1])
   
-})
+}))
 stopCluster(cl)
 
 message(length(multi.gene), " out of ", length(bed), " annotated from multiple hits")
