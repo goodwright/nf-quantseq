@@ -3,7 +3,7 @@ process APA_QUANTIFY {
     label 'process_medium'
 
     // R + data.table are already in the pipeline image
-    container 'amchakrabarti/nf-quantseq'
+    container 'docker.io/amchakrabarti/nf-quantseq:latest'
 
     input:
     tuple val(sample_ids), path(counts, stageAs: 'counts/?/*')

@@ -3,7 +3,7 @@ process QC_SUMMARY {
     label 'process_low'
 
     // R + data.table are already in the pipeline image
-    container 'amchakrabarti/nf-quantseq'
+    container 'docker.io/amchakrabarti/nf-quantseq:latest'
 
     input:
     tuple val(sample_ids), path(cutadapt_logs, stageAs: 'cutadapt/?/*'), path(star_logs, stageAs: 'star_log/?/*'), path(gene_counts, stageAs: 'gene_counts/?/*'), path(pas_counts, stageAs: 'pas/?/*')
