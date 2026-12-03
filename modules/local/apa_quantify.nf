@@ -30,7 +30,7 @@ process APA_QUANTIFY {
         --samples ${sample_ids.join(',')} \\
         --prefix ${prefix} \\
         $args \\
-        > ${prefix}.apa_quantify.log 2>&1
+        2>&1 | tee ${prefix}.apa_quantify.log >&2
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -26,7 +26,7 @@ process ANNOTATE_POLYA_SITES {
         --bed $bed \
         --gff3 $gff3 \
         $args \
-        > annotate_pas.log 2>&1
+        2>&1 | tee annotate_pas.log >&2
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

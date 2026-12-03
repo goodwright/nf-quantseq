@@ -206,7 +206,7 @@ PlotNucleotideCompositionByGroup <- function(dt, group) {
 
     })
 
-    names(seq.nuc) <- 1:length(seq.nuc)
+    names(seq.nuc) <- seq_along(seq.nuc)
     seq.nuc.dt <- as.data.table(seq.nuc)[, nuc := c("A", "C", "G", "T")]
     seq.nuc.melted.dt <- melt.data.table(seq.nuc.dt, id.vars = "nuc")
     seq.nuc.melted.dt$variable <- as.numeric(seq.nuc.melted.dt$variable)
@@ -313,7 +313,7 @@ message(paste0("Output clusters after filtering: ", nrow(polya.filtered.bed)))
 polya.filtered.bed[, start := start + 1L] # shift back before 
 bg <- GRanges(polya.filtered.bed)
 bed <- reduce(bg, min.gapwidth = as.integer(opt$clusterdist)) # merge ones within 10 nt of each other
-bed$id <- paste0("PAS", 1:length(bed))
+bed$id <- paste0("PAS", seq_along(bed))
 
 # Get maximum within each cluster
 stopifnot(all(countOverlaps(bg, bed, ignore.strand = FALSE) == 1))

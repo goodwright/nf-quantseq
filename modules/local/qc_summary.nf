@@ -31,7 +31,7 @@ process QC_SUMMARY {
         --gtf $gtf \\
         --prefix ${prefix} \\
         $args \\
-        > ${prefix}.qc_summary.log 2>&1
+        2>&1 | tee ${prefix}.qc_summary.log >&2
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
