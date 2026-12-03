@@ -19,9 +19,18 @@ outputs are picked up by the main pipeline's `from_execution` genome section.
 
 ## Usage
 
+The genome preparation wrapper needs the main `nextflow.config` passed with `-c`
+(not included from the wrapper's config), because nf-core's `check_max()` is not
+visible to tasks when it comes from an included config. On Flow the version's
+config paths are `nextflow.config,wrappers/prepare_genome/nextflow.config`.
+`--save_reference true` is needed on the command line for the genome files to be
+published to `--outdir` (Flow collects them from the tasks either way).
+
 ```bash
 # 1. Prepare the genome once
 nextflow run wrappers/prepare_genome/main.nf -profile docker \
+    -c nextflow.config -c wrappers/prepare_genome/nextflow.config \
+    --save_reference true \
     --fasta GRCh38.primary_assembly.genome.fa.gz \
     --gtf gencode.v44.annotation.gtf.gz \
     --outdir genome_prep
