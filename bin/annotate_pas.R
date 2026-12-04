@@ -26,6 +26,9 @@ if(length(opt) != 5) {
 # ==========
 
 suppressPackageStartupMessages(library(data.table))
+# data.table's multi-threaded sort (forderv) segfaults on some Flow nodes; one thread gives
+# identical results and these tables are small.
+setDTthreads(1L)
 suppressPackageStartupMessages(library(rtracklayer))
 suppressPackageStartupMessages(library(GenomicFeatures))
 suppressPackageStartupMessages(library(parallel))
