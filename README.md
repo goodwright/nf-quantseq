@@ -56,6 +56,16 @@ It is a Python port of the original `remove_random_priming.R` and writes the sam
 files byte for byte (checked on human and mouse data and on synthetic edge cases);
 `--org` is no longer used.
 
+## Read orientation
+
+The pipeline expects sense reads that end in poly(A). Standard QuantSeq REV
+libraries sequenced with the Illumina read 1 primer, as in most public data,
+give antisense reads that start with poly(T) instead, often after 1-3 extra bases.
+For those, set `--reverse_complement true`: after adapter trimming,
+`bin/reverse_complement_reads.py` removes the extra bases before a leading poly(T)
+and reverse-complements every read. A quick check: in sense data many reads end in
+`AAAAA`; in antisense data many start with `TTTTT` or `GTTTTT`.
+
 ## Key parameters
 
 | Parameter | Default | Description |
@@ -63,6 +73,7 @@ files byte for byte (checked on human and mouse data and on synthetic edge cases
 | `--minreads` | 2 | Min reads for a PAS cluster |
 | `--clusterdist` | 200 | Distance (nt) for merging PAS and assigning reads |
 | `--pas` / `--apa` / `--nopas` | 0.5 / 0.4 / 0.3 | Internal priming A-content thresholds |
+| `--reverse_complement` | false | Reads are antisense (start with poly(T)); see below |
 | `--ensembl` | false | GTF is Ensembl rather than GENCODE |
 | `--save_reference` | false | Publish genome preparation outputs (always on in the wrapper) |
 | `--skip_apa` | false | Skip APA quantification |

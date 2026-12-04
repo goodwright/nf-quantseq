@@ -7,6 +7,7 @@ include { POLYA_COVERAGE } from '../subworkflows/local/polya_coverage.nf'
 include { GENERATE_COUNT_TABLE } from '../subworkflows/local/generate_count_table.nf'
 include { APA_QUANTIFY } from '../modules/local/apa_quantify.nf'
 include { QC_SUMMARY } from '../modules/local/qc_summary.nf'
+include { REVERSE_COMPLEMENT_READS } from '../modules/local/reverse_complement_reads.nf'
 
 workflow QUANTSEQ {
 
@@ -73,8 +74,20 @@ workflow QUANTSEQ {
         ch_fastq
     )
 
+    // Antisense QuantSeq REV reads (start with poly(T)) are turned into sense
+    // reads ending in poly(A), which is what the rest of the pipeline expects.
+    // Done after adapter trimming, since the adapter sits at the read's 3' end.
+    if (params.reverse_complement) {
+        REVERSE_COMPLEMENT_READS(
+            CUTADAPT_ADAPTERS.out.reads
+        )
+        ch_trimmed = REVERSE_COMPLEMENT_READS.out.reads
+    } else {
+        ch_trimmed = CUTADAPT_ADAPTERS.out.reads
+    }
+
     GET_POLYA_READS(
-        CUTADAPT_ADAPTERS.out.reads
+        ch_trimmed
     )
 
     STAR_ALIGN(
@@ -103,7 +116,7 @@ workflow QUANTSEQ {
     // ==========
 
     GENERATE_COUNT_TABLE(
-        CUTADAPT_ADAPTERS.out.reads,
+        ch_trimmed,
         star_index,
         gtf_gunzip,
         fai,
