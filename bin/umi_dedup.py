@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Remove UMI duplicates from a coordinate-sorted BAM of 3' end reads.
 
-Reads are grouped by chromosome, strand and one end of the alignment, and within a
+Reads are grouped by chromosome, strand and one unclipped end of the alignment (soft-
+clipped bases added back, as umi_tools does), and within a
 group their UMIs (the last "_" field of the read name, as written by
 prepare_reads.py) are clustered with umi_tools' directional method (UMIs one
 mismatch apart, where the larger count is at least 2n-1 the smaller, are merged).
@@ -38,9 +39,14 @@ def main():
     use_end = args.position == "end"
 
     def key(read):
-        # 5' end of the aligned read: reference_start on +, reference_end - 1 on -
-        five = read.reference_end - 1 if read.is_reverse else read.reference_start
-        three = read.reference_start if read.is_reverse else read.reference_end - 1
+        # Unclipped read ends, as umi_tools uses: soft-clipped bases are added back,
+        # so copies of one molecule share a position however STAR clips them
+        cig = read.cigartuples
+        clip_left = cig[0][1] if cig[0][0] == 4 else 0
+        clip_right = cig[-1][1] if cig[-1][0] == 4 else 0
+        left = read.reference_start - clip_left
+        right = read.reference_end - 1 + clip_right
+        five, three = (right, left) if read.is_reverse else (left, right)
         return (read.reference_id, read.is_reverse, three if use_end else five)
 
     def usable(read):
