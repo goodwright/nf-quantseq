@@ -56,15 +56,51 @@ It is a Python port of the original `remove_random_priming.R` and writes the sam
 files byte for byte (checked on human and mouse data and on synthetic edge cases);
 `--org` is no longer used.
 
-## Read orientation
+## Read structure
 
-The pipeline expects sense reads that end in poly(A). Standard QuantSeq REV
-libraries sequenced with the Illumina read 1 primer, as in most public data,
-give antisense reads that start with poly(T) instead, often after 1-3 extra bases.
-For those, set `--reverse_complement true`: after adapter trimming,
-`bin/reverse_complement_reads.py` removes the extra bases before a leading poly(T)
-and reverse-complements every read. A quick check: in sense data many reads end in
-`AAAAA`; in antisense data many start with `TTTTT` or `GTTTTT`.
+The pipeline works on read 1 of single-end (or the first read of paired-end) 3' end
+libraries. It calls polyA sites from reads that end at the site, and counts all reads.
+Set the options that match how read 1 is built:
+
+| Library | Read 1 | Options |
+|---|---|---|
+| QuantSeq FWD, other sense oligo-dT protocols | transcript ... AAAAA | none |
+| QuantSeq FWD-UMI | UMI(6) TATA transcript ... AAAAA | `--umi_length 6 --clip_5p 4` |
+| QuantSeq REV, standard Illumina read 1 primer (most public REV data) | (1-3 nt) TTTTT ... antisense transcript | `--reverse_complement` |
+| QuantSeq REV, Lexogen custom sequencing primer | antisense transcript, starting at the polyA site | `--pas_at_read_start` |
+| UMI and/or inline barcode before the poly(T) | UMI barcode TTTTT ... antisense transcript | `--umi_length N --clip_5p M --reverse_complement` |
+
+After adapter trimming, `bin/prepare_reads.py` (step `PREPARE_READS`) does, in order:
+
+1. `--umi_length N`: moves the first N bases into the read name (`name_UMI`).
+   After alignment, `bin/umi_dedup.py` (step `UMI_DEDUP`) removes PCR duplicates
+   before polyA sites are called, and again before coverage and per-PAS counts. It
+   clusters UMIs with umi_tools' directional method, like `umi_tools dedup`, but
+   groups reads on the start of original read 1: the aligned 5' end for sense reads
+   (fixed by the priming site) and the aligned 3' end, the polyA site, for
+   reverse-complemented reads, whose other end moves with trimming. STAR's gene counts (`ReadsPerGene.out.tab`, used for
+   genes detected and strandedness in the QC summary) are made during alignment and
+   keep duplicates. `pct_duplication` in the QC summary is the share of aligned reads
+   removed.
+2. `--clip_5p M`: removes the next M bases (inline sample barcode, spacer, linker).
+3. `--reverse_complement`: removes up to 3 bases, none of them T, before a leading
+   run of at least 5 T, then reverse-complements every read, so antisense reads end
+   in poly(A).
+4. `--pas_at_read_start`: reverse-complements every read without looking for a
+   poly(T); reads then end at the polyA site. Every read is used to call sites,
+   instead of only reads that end in `AAAAA`.
+
+A quick check of orientation: in sense data many reads end in `AAAAA`; in antisense
+data with a poly(T), many start with `TTTTT` or `GTTTTT`. Antisense reads without
+a poly(T) (custom primer) look like ordinary reads; if a run with
+`--reverse_complement` gives few polyA sites but strand specificity near 1, try
+`--pas_at_read_start`.
+
+Before polyA sites are called, the first 12 nt of each read are always cut (the
+random-primer region in FWD libraries). For reverse-complemented REV reads these are
+the original read's last bases. Keeping them was tested on GSE164958 and mapped fewer
+reads uniquely (18% vs 26%), because they are the lowest-quality bases, so the cut
+stays for every library type.
 
 ## Poly-G trimming
 
@@ -84,7 +120,10 @@ multimapping fell from 32% to 22%, with almost no loss of other reads.
 | `--minreads` | 2 | Min reads for a PAS cluster |
 | `--clusterdist` | 200 | Distance (nt) for merging PAS and assigning reads |
 | `--pas` / `--apa` / `--nopas` | 0.5 / 0.4 / 0.3 | Internal priming A-content thresholds |
-| `--reverse_complement` | false | Reads are antisense (start with poly(T)); see Read orientation |
+| `--reverse_complement` | false | Reads are antisense and start with poly(T); see Read structure |
+| `--pas_at_read_start` | false | Reads are antisense and start at the polyA site (REV, custom primer) |
+| `--umi_length` | 0 | UMI bases at the read 1 start; duplicates removed after alignment |
+| `--clip_5p` | 0 | Bases removed from the read 1 start after the UMI (barcode, spacer) |
 | `--nextseq_trim` | false | Data from a two-colour instrument (NextSeq, NovaSeq); see Poly-G trimming |
 | `--ensembl` | false | GTF is Ensembl rather than GENCODE |
 | `--save_reference` | false | Publish genome preparation outputs (always on in the wrapper) |

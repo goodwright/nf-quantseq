@@ -99,9 +99,27 @@
             "params": {
                 "reverse_complement": {
                     "name": "Reverse-complement reads",
-                    "description": "Set for antisense reads, as from standard QuantSeq REV libraries sequenced with the Illumina read 1 primer: reads start with poly(T), often after 1-3 extra bases. Those bases are removed and every read is reverse-complemented, so reads end in poly(A) as the pipeline expects. Leave unset for sense reads that already end in poly(A).",
+                    "description": "Set for antisense reads that start with poly(T), as from QuantSeq REV libraries sequenced with the standard Illumina read 1 primer (most public REV data). Up to 3 extra bases before the poly(T) are removed and every read is reverse-complemented, so reads end in poly(A) as the pipeline expects. Leave unset for sense reads that already end in poly(A) (QuantSeq FWD).",
                     "type": "boolean",
                     "default": false
+                },
+                "pas_at_read_start": {
+                    "name": "Reads start at the polyA site",
+                    "description": "Set for antisense reads that start at the polyA site with no poly(T), as from QuantSeq REV libraries sequenced with Lexogen's custom sequencing primer. Every read is reverse-complemented and its end taken as a polyA site, so no poly(A) tail is needed. Implies 'Reverse-complement reads'.",
+                    "type": "boolean",
+                    "default": false
+                },
+                "umi_length": {
+                    "name": "UMI length",
+                    "description": "Number of UMI bases at the start of read 1 (for example 6 for QuantSeq FWD-UMI, or a UMI before the poly(T) in REV-type libraries). They are moved into the read name, and PCR duplicates (same UMI, strand and start of original read 1: the polyA site for reverse-complemented reads) are removed before polyA sites are called and counted. STAR gene counts keep duplicates. 0 means no UMI.",
+                    "type": "number",
+                    "default": 0
+                },
+                "clip_5p": {
+                    "name": "Bases to clip after the UMI",
+                    "description": "Number of bases removed from the start of read 1 after the UMI: an inline sample barcode, spacer or linker (for example 4 for the TATA spacer in QuantSeq FWD-UMI). Applied before the poly(T) search, so anything between the read start and the poly(T) longer than 3 bases can be removed here.",
+                    "type": "number",
+                    "default": 0
                 },
                 "nextseq_trim": {
                     "name": "Two-colour sequencer (trim poly-G)",
@@ -260,6 +278,12 @@
             "process": "GENERATE_COUNT_TABLE:STAR_ALIGN"
         },
         {
+            "name": "Deduplicated reads",
+            "process": "GENERATE_COUNT_TABLE:UMI_DEDUP",
+            "filetype": "dedup.bam",
+            "description": "Alignments after UMI deduplication (only with a UMI length); used for coverage and PAS counts."
+        },
+        {
             "name": "PAS count matrix",
             "description": "PAS x sample raw count matrix with annotation.",
             "filetype": "pas_counts.tsv",
@@ -282,6 +306,18 @@
             "description": "STAR Log.final.out and ReadsPerGene.out.tab per sample.",
             "filetype": "out",
             "process": "GENERATE_COUNT_TABLE:STAR_ALIGN"
+        },
+        {
+            "name": "UMI deduplication logs",
+            "process": "UMI_DEDUP",
+            "filetype": "dedup.log",
+            "description": "UMI deduplication logs for the polyA-site and count alignments (only with a UMI length)."
+        },
+        {
+            "name": "Read preparation logs",
+            "process": "PREPARE_READS",
+            "filetype": "prepare_reads.log",
+            "description": "Reads in, UMI extraction, clipping, leading poly(T) and reverse-complement counts per sample."
         }
     ]
 }

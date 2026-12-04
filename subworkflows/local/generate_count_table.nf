@@ -1,6 +1,8 @@
 include { CUTADAPT } from '../../modules/nf-core/modules/cutadapt/main.nf'
 include { STAR_ALIGN } from '../../modules/nf-core/modules/star/align/main.nf'
 include { SAMTOOLS_INDEX } from '../../modules/nf-core/modules/samtools/index/main.nf'
+include { SAMTOOLS_INDEX as SAMTOOLS_INDEX_DEDUP } from '../../modules/nf-core/modules/samtools/index/main.nf'
+include { UMI_DEDUP } from '../../modules/local/umi_dedup.nf'
 include { STAR_INPUTALIGNMENTSFROMBAM } from '../../modules/local/star_inputalignmentsfrombam.nf'
 include {
     BEDTOOLS_SORT as BEDTOOLS_SORT_POS;
@@ -49,8 +51,26 @@ workflow GENERATE_COUNT_TABLE {
         STAR_ALIGN.out.bam_sorted
     )
 
+    // With UMIs, PCR duplicates are removed before coverage and PAS counts
+    // (STAR's ReadsPerGene gene counts are made during alignment and keep them)
+    if (((params.umi_length ?: 0) as Integer) > 0) {
+        UMI_DEDUP(
+            STAR_ALIGN.out.bam_sorted.join(SAMTOOLS_INDEX.out.bai)
+        )
+        SAMTOOLS_INDEX_DEDUP(
+            UMI_DEDUP.out.bam
+        )
+        ch_bam = UMI_DEDUP.out.bam
+        ch_bai = SAMTOOLS_INDEX_DEDUP.out.bai
+        ch_dedup_log = UMI_DEDUP.out.log
+    } else {
+        ch_bam = STAR_ALIGN.out.bam_sorted
+        ch_bai = SAMTOOLS_INDEX.out.bai
+        ch_dedup_log = Channel.empty()
+    }
+
     STAR_INPUTALIGNMENTSFROMBAM(
-        STAR_ALIGN.out.bam_sorted
+        ch_bam
     )
 
     STAR_INPUTALIGNMENTSFROMBAM.out.unique_coverage_pos
@@ -92,7 +112,7 @@ workflow GENERATE_COUNT_TABLE {
     // Create count table
 
     BEDTOOLS_BAMTOBED(
-        STAR_ALIGN.out.bam_sorted
+        ch_bam
     )
 
     BEDTOOLS_WINDOW(
@@ -107,12 +127,13 @@ workflow GENERATE_COUNT_TABLE {
     )
 
     emit:
-    bam      = STAR_ALIGN.out.bam_sorted
-    bai      = SAMTOOLS_INDEX.out.bai
+    bam      = ch_bam
+    bai      = ch_bai
     log_final   = STAR_ALIGN.out.log_final                                          // channel: [ val(meta), path(Log.final.out) ]
     gene_counts = STAR_ALIGN.out.tab.map{ meta, files ->
         [ meta, (files instanceof List ? files : [files]).find{ it.name.endsWith('ReadsPerGene.out.tab') } ]
     }                                                                               // channel: [ val(meta), path(ReadsPerGene.out.tab) ]
+    dedup_log = ch_dedup_log                   // channel: [ val(meta), path(umi_tools dedup log) ], UMIs only
     counts   = BEDTOOLS_WINDOW.out.overlap     // channel: [ val(meta), path(PAS counts bed) ]
     bedgraph = BEDGRAPHCONVERT_AWK.out.file    // channel: [ val(meta), path(signed counts bedgraph) ]
 }

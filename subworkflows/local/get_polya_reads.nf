@@ -6,12 +6,20 @@ workflow GET_POLYA_READS {
     reads
 
     main:
-    CUTADAPT_UNTRIMMED(
-        reads
-    )
+    // Reads that start at the polyA site (QuantSeq REV with the custom sequencing
+    // primer) carry no tail: after reverse-complementing every read ends at the site.
+    // Otherwise only reads that end in poly(A) mark a site.
+    if (params.pas_at_read_start) {
+        ch_polya = reads
+    } else {
+        CUTADAPT_UNTRIMMED(
+            reads
+        )
+        ch_polya = CUTADAPT_UNTRIMMED.out.reads
+    }
 
     CUTADAPT(
-        CUTADAPT_UNTRIMMED.out.reads
+        ch_polya
     )
 
     emit:
