@@ -66,6 +66,17 @@ For those, set `--reverse_complement true`: after adapter trimming,
 and reverse-complements every read. A quick check: in sense data many reads end in
 `AAAAA`; in antisense data many start with `TTTTT` or `GTTTTT`.
 
+## Poly-G trimming
+
+Two-colour Illumina instruments (NextSeq, NovaSeq, MiniSeq, iSeq) read cycles with
+no signal as high-quality G, so a read whose signal dies, for example after a long
+poly(T), ends in a long G run or is G throughout. `-q 10` leaves these bases, and
+the reads map to many C/G-rich places. Set `--nextseq_trim true` for such data:
+adapter trimming then uses cutadapt `--nextseq-trim=10`, which treats trailing Gs as
+low quality. On GSE164958 (NextSeq 500, mouse QuantSeq REV) about a quarter of
+reads were mostly G; with the option, unique mapping rose from 44% to 51% and
+multimapping fell from 32% to 22%, with almost no loss of other reads.
+
 ## Key parameters
 
 | Parameter | Default | Description |
@@ -73,7 +84,8 @@ and reverse-complements every read. A quick check: in sense data many reads end 
 | `--minreads` | 2 | Min reads for a PAS cluster |
 | `--clusterdist` | 200 | Distance (nt) for merging PAS and assigning reads |
 | `--pas` / `--apa` / `--nopas` | 0.5 / 0.4 / 0.3 | Internal priming A-content thresholds |
-| `--reverse_complement` | false | Reads are antisense (start with poly(T)); see below |
+| `--reverse_complement` | false | Reads are antisense (start with poly(T)); see Read orientation |
+| `--nextseq_trim` | false | Data from a two-colour instrument (NextSeq, NovaSeq); see Poly-G trimming |
 | `--ensembl` | false | GTF is Ensembl rather than GENCODE |
 | `--save_reference` | false | Publish genome preparation outputs (always on in the wrapper) |
 | `--skip_apa` | false | Skip APA quantification |

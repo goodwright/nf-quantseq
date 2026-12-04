@@ -103,6 +103,12 @@
                     "type": "boolean",
                     "default": false
                 },
+                "nextseq_trim": {
+                    "name": "Two-colour sequencer (trim poly-G)",
+                    "description": "Set for data from two-colour Illumina instruments (NextSeq, NovaSeq, MiniSeq, iSeq). These read cycles with no signal as high-quality G, giving reads that end in long G runs (or are G throughout) and map to many places. Adapter trimming then uses cutadapt --nextseq-trim=10 instead of -q 10, removing trailing Gs along with low-quality bases.",
+                    "type": "boolean",
+                    "default": false
+                },
                 "ensembl": {
                     "name": "Ensembl annotation",
                     "description": "Set if the GTF is from Ensembl rather than GENCODE (affects gene_type/gene_biotype parsing).",
