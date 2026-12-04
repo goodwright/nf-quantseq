@@ -7,7 +7,9 @@ include { POLYA_COVERAGE } from '../subworkflows/local/polya_coverage.nf'
 include { GENERATE_COUNT_TABLE } from '../subworkflows/local/generate_count_table.nf'
 include { APA_QUANTIFY } from '../modules/local/apa_quantify.nf'
 include { QC_SUMMARY } from '../modules/local/qc_summary.nf'
-include { REVERSE_COMPLEMENT_READS } from '../modules/local/reverse_complement_reads.nf'
+include { PREPARE_READS } from '../modules/local/prepare_reads.nf'
+include { SAMTOOLS_INDEX as SAMTOOLS_INDEX_POLYA } from '../modules/nf-core/modules/samtools/index/main.nf'
+include { UMI_DEDUP as UMI_DEDUP_POLYA } from '../modules/local/umi_dedup.nf'
 
 workflow QUANTSEQ {
 
@@ -77,11 +79,16 @@ workflow QUANTSEQ {
     // Antisense QuantSeq REV reads (start with poly(T)) are turned into sense
     // reads ending in poly(A), which is what the rest of the pipeline expects.
     // Done after adapter trimming, since the adapter sits at the read's 3' end.
-    if (params.reverse_complement) {
-        REVERSE_COMPLEMENT_READS(
+    // Read structure: UMI and inline bases at the read start, and antisense reads
+    // (QuantSeq REV) that must be reverse-complemented. See README "Read structure".
+    def umi_length = (params.umi_length ?: 0) as Integer
+    def clip_5p    = (params.clip_5p ?: 0) as Integer
+    def revcomp    = params.reverse_complement || params.pas_at_read_start
+    if (revcomp || umi_length > 0 || clip_5p > 0) {
+        PREPARE_READS(
             CUTADAPT_ADAPTERS.out.reads
         )
-        ch_trimmed = REVERSE_COMPLEMENT_READS.out.reads
+        ch_trimmed = PREPARE_READS.out.reads
     } else {
         ch_trimmed = CUTADAPT_ADAPTERS.out.reads
     }
@@ -98,7 +105,20 @@ workflow QUANTSEQ {
         false, // seq_platform
         false  // seq_center
     )
-    STAR_ALIGN.out.bam_sorted
+    // With UMIs, PCR duplicates are removed before polyA sites are called
+    if (umi_length > 0) {
+        SAMTOOLS_INDEX_POLYA(
+            STAR_ALIGN.out.bam_sorted
+        )
+        UMI_DEDUP_POLYA(
+            STAR_ALIGN.out.bam_sorted.join(SAMTOOLS_INDEX_POLYA.out.bai)
+        )
+        ch_polya_bam = UMI_DEDUP_POLYA.out.bam
+    } else {
+        ch_polya_bam = STAR_ALIGN.out.bam_sorted
+    }
+
+    ch_polya_bam
         .map{ tuple -> tuple[1] }
         .collect()
         .map{ paths -> [['id': 'merged_polya'], paths] }
@@ -132,8 +152,16 @@ workflow QUANTSEQ {
         .join( by_sample(GENERATE_COUNT_TABLE.out.log_final) )
         .join( by_sample(GENERATE_COUNT_TABLE.out.gene_counts) )
         .join( by_sample(GENERATE_COUNT_TABLE.out.counts) )
+        .set{ ch_qc_rows }
+    // UMI dedup logs give pct_duplication; without UMIs each row gets an empty list
+    if (umi_length > 0) {
+        ch_qc_rows = ch_qc_rows.join( by_sample(GENERATE_COUNT_TABLE.out.dedup_log) )
+    } else {
+        ch_qc_rows = ch_qc_rows.map{ row -> row + [ [] ] }
+    }
+    ch_qc_rows
         .toSortedList{ a, b -> a[0] <=> b[0] }
-        .map{ rows -> [ rows.collect{ it[0] }, rows.collect{ it[1] }, rows.collect{ it[2] }, rows.collect{ it[3] }, rows.collect{ it[4] } ] }
+        .map{ rows -> [ rows.collect{ it[0] }, rows.collect{ it[1] }, rows.collect{ it[2] }, rows.collect{ it[3] }, rows.collect{ it[4] }, rows.collect{ it[5] }.flatten() ] }
         .set{ ch_qc_input }
 
     QC_SUMMARY(

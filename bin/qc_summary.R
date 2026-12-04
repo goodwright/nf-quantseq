@@ -9,6 +9,7 @@
 #   --star_logs    STAR Log.final.out from the final alignment
 #   --gene_counts  STAR ReadsPerGene.out.tab from the final alignment
 #   --pas_counts   per-sample PAS count beds (bedtools window -c output)
+#   --dedup_logs   umi_tools dedup logs from the final alignment (UMI data only)
 #   --gtf          annotation, used to find rRNA genes
 #
 # Thresholds (sample passes only if all hold)
@@ -24,6 +25,7 @@ option_list <- list(
   make_option("--star_logs", type = "character"),
   make_option("--gene_counts", type = "character"),
   make_option("--pas_counts", type = "character", default = NULL),
+  make_option("--dedup_logs", type = "character", default = NULL),
   make_option("--gtf", type = "character"),
   make_option("--prefix", type = "character", default = "qc"),
   make_option("--min_unique_reads", type = "double", default = 1e6),
@@ -52,6 +54,22 @@ n <- length(samples)
 stopifnot(length(cutadapt) == n, length(star_logs) == n, length(gene_counts) == n)
 if (length(pas_counts) == 0) pas_counts <- rep(NA_character_, n)
 stopifnot(length(pas_counts) == n)
+dedup_logs  <- split_arg(opt$dedup_logs)
+if (length(dedup_logs) == 0) dedup_logs <- rep(NA_character_, n)
+stopifnot(length(dedup_logs) == n)
+
+# % of aligned reads removed as UMI duplicates (umi_tools dedup log)
+dedup_pct <- function(f) {
+  if (is.na(f)) return(NA_real_)
+  l <- readLines(f)
+  get <- function(re) {
+    hit <- regmatches(l, regexpr(re, l))
+    if (length(hit) == 0) NA_real_ else as.numeric(sub(".*: ", "", hit[1]))
+  }
+  n_in  <- get("Input Reads: [0-9]+")
+  n_out <- get("Number of reads out: [0-9]+")
+  if (is.na(n_in) || is.na(n_out) || n_in == 0) NA_real_ else round(100 * (1 - n_out / n_in), 2)
+}
 
 # ---------- rRNA genes from the GTF/GFF ----------
 read_rrna_genes <- function(gtf) {
@@ -148,7 +166,7 @@ rows <- lapply(seq_len(n), function(i) {
     pct_uniquely_mapped     = s$pct_unique,
     pct_multimapped         = round(s$pct_multi + s$pct_toomany, 2),
     pct_rRNA                = pct(g$rrna_reads, g$gene_assigned),
-    pct_duplication         = NA_real_,
+    pct_duplication         = dedup_pct(dedup_logs[i]),
     gene_assigned_reads     = g$gene_assigned,
     genes_detected          = g$genes_detected,
     frac_forward_strand     = round(g$frac_forward, 4),
