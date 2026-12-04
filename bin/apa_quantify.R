@@ -41,6 +41,9 @@ opt <- parse_args(OptionParser(option_list = option_list))
 if (is.null(opt$counts) || is.null(opt$samples)) stop("--counts and --samples are required")
 
 suppressPackageStartupMessages(library(data.table))
+# data.table's multi-threaded sort (forderv) segfaults on some Flow nodes; one thread gives
+# identical results and these tables are small.
+setDTthreads(1L)
 
 files   <- strsplit(opt$counts, ",")[[1]]
 samples <- strsplit(opt$samples, ",")[[1]]

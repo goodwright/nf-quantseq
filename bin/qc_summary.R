@@ -38,6 +38,9 @@ for (o in c("samples", "cutadapt", "star_logs", "gene_counts", "gtf")) {
 }
 
 suppressPackageStartupMessages(library(data.table))
+# data.table's multi-threaded sort (forderv) segfaults on some Flow nodes; one thread gives
+# identical results and these tables are small.
+setDTthreads(1L)
 
 split_arg <- function(x) if (is.null(x) || x == "") character(0) else strsplit(x, ",")[[1]]
 samples     <- split_arg(opt$samples)
