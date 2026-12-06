@@ -93,6 +93,25 @@
             }
         },
         {
+            "name": "PolyA site atlas",
+            "description": "Count reads at a shared set of polyA sites instead of calling sites from this run.",
+            "advanced": false,
+            "from_execution": false,
+            "params": {
+                "polya_sites": {
+                    "name": "PolyA site atlas",
+                    "type": "data",
+                    "pattern": "^\\S+\\.annotated\\.bed$",
+                    "required": false,
+                    "execution_output": {
+                        "process": "ANNOTATE_POLYA_SITES",
+                        "pattern": "^\\S+\\.annotated\\.bed$"
+                    },
+                    "description": "An annotated polyA site BED (as written by this pipeline's site annotation, e.g. an atlas built from many runs). When given, reads are counted at these sites and the run does not call its own, so counts are comparable between runs. Leave empty to call sites from this run's reads."
+                }
+            }
+        },
+        {
             "name": "Settings",
             "description": "PolyA site calling and APA quantification options.",
             "advanced": false,
