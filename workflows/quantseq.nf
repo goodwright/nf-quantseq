@@ -93,43 +93,52 @@ workflow QUANTSEQ {
         ch_trimmed = CUTADAPT_ADAPTERS.out.reads
     }
 
-    GET_POLYA_READS(
-        ch_trimmed
-    )
-
-    STAR_ALIGN(
-        GET_POLYA_READS.out.reads,
-        star_index,
-        gtf_gunzip,
-        true,  // star_ignore_sjdbgtf - Required for the GTF to be used to detect splice junctions
-        false, // seq_platform
-        false  // seq_center
-    )
-    // With UMIs, PCR duplicates are removed before polyA sites are called
-    if (umi_length > 0) {
-        SAMTOOLS_INDEX_POLYA(
-            STAR_ALIGN.out.bam_sorted
-        )
-        UMI_DEDUP_POLYA(
-            STAR_ALIGN.out.bam_sorted.join(SAMTOOLS_INDEX_POLYA.out.bai)
-        )
-        ch_polya_bam = UMI_DEDUP_POLYA.out.bam
+    // PolyA sites: a supplied atlas (shared across runs), or called from this run's
+    // pooled polyA reads
+    if (params.polya_sites) {
+        Channel.of( [ ['id': 'polya_atlas'], file(params.polya_sites, checkIfExists: true) ] )
+            .set{ ch_polya_bed }
     } else {
-        ch_polya_bam = STAR_ALIGN.out.bam_sorted
+        GET_POLYA_READS(
+            ch_trimmed
+        )
+
+        STAR_ALIGN(
+            GET_POLYA_READS.out.reads,
+            star_index,
+            gtf_gunzip,
+            true,  // star_ignore_sjdbgtf - Required for the GTF to be used to detect splice junctions
+            false, // seq_platform
+            false  // seq_center
+        )
+        // With UMIs, PCR duplicates are removed before polyA sites are called
+        if (umi_length > 0) {
+            SAMTOOLS_INDEX_POLYA(
+                STAR_ALIGN.out.bam_sorted
+            )
+            UMI_DEDUP_POLYA(
+                STAR_ALIGN.out.bam_sorted.join(SAMTOOLS_INDEX_POLYA.out.bai)
+            )
+            ch_polya_bam = UMI_DEDUP_POLYA.out.bam
+        } else {
+            ch_polya_bam = STAR_ALIGN.out.bam_sorted
+        }
+
+        ch_polya_bam
+            .map{ tuple -> tuple[1] }
+            .collect()
+            .map{ paths -> [['id': 'merged_polya'], paths] }
+            .set{ collected_reads }
+
+        POLYA_COVERAGE(
+            collected_reads,
+            gtf_gunzip,
+            PREPARE_GENOME.out.fasta,
+            fai
+        )
+
+        ch_polya_bed = POLYA_COVERAGE.out.polya_bed
     }
-
-    ch_polya_bam
-        .map{ tuple -> tuple[1] }
-        .collect()
-        .map{ paths -> [['id': 'merged_polya'], paths] }
-        .set{ collected_reads }
-
-    POLYA_COVERAGE(
-        collected_reads,
-        gtf_gunzip,
-        PREPARE_GENOME.out.fasta,
-        fai
-    )
 
     // ==========
     // Per-sample PAS counts
@@ -140,7 +149,7 @@ workflow QUANTSEQ {
         star_index,
         gtf_gunzip,
         fai,
-        POLYA_COVERAGE.out.polya_bed
+        ch_polya_bed
     )
 
     // ==========
