@@ -25,6 +25,13 @@ Steps, as in the R script:
 5. Keep sites with A content below --pas (AATAAA/ATTAAA), --apa (APA) or --nopas
    (None); merge sites on the same strand closer than --clusterdist; keep the site
    with most reads in each cluster, the 3'-most one on ties.
+
+   With --cluster_method nms (not in the R script) step 5 instead keeps sites by
+   non-maximum suppression: the site with most reads (3'-most on ties) is kept and
+   sites closer than --clusterdist to it are dropped, repeatedly. The default merge
+   chains: sites each under --clusterdist from the next join one cluster however
+   long it gets, so a dense 3' region keeps one site. NMS drops a site only next
+   to a stronger one, and filteredunique.bed names are then numbered per site.
 """
 import argparse
 import bisect
@@ -410,6 +417,46 @@ def a_bin(x):
     return i
 
 
+def pick_nms(by_group, clusterdist):
+    """Non-maximum suppression within each (chromosome, strand) group.
+
+    Take the site with most reads (the 3'-most one on ties: largest end on +,
+    smallest start on -), drop every site that reduce(min.gapwidth = clusterdist)
+    would merge with it (gap = other start - this end - 1 < clusterdist, either
+    side), and repeat until no site is left. Kept sites are therefore never merged
+    by reduce(), but unlike reduce() a run of sites spaced under clusterdist apart
+    does not chain into one cluster: a site is dropped only next to a stronger one.
+    For one-nucleotide sites this keeps sites more than clusterdist nt apart.
+
+    by_group: {(chromosome rank, strand index): [row, ...]}. Returns {id(row): n}
+    for the kept rows, numbered in reduce()'s order (group, then start).
+    """
+    number = {}
+    n = 0
+    for key in sorted(by_group):
+        rows = sorted(by_group[key], key=lambda r: (r[1], r[2]))
+        # bedgraph intervals of one strand do not overlap, so ends are sorted too
+        starts = [r[1] for r in rows]
+        ends = [r[2] for r in rows]
+        if rows[0][4] == "+":
+            order = sorted(range(len(rows)), key=lambda i: (-rows[i][3], -ends[i]))
+        else:
+            order = sorted(range(len(rows)), key=lambda i: (-rows[i][3], starts[i]))
+        dead = bytearray(len(rows))
+        keep = []
+        for i in order:
+            if dead[i]:
+                continue
+            keep.append(i)
+            lo = bisect.bisect_left(ends, starts[i] - clusterdist)
+            hi = bisect.bisect_right(starts, ends[i] + clusterdist)
+            dead[lo:hi] = b"\x01" * (hi - lo)
+        for i in sorted(keep):
+            n += 1
+            number[id(rows[i])] = n
+    return number
+
+
 def main():
     p = argparse.ArgumentParser(description="Remove internal priming from QuantSeq polyA sites")
     p.add_argument("--bg_pos", required=True, help="Positive strand bedgraph polyA ends")
@@ -425,6 +472,10 @@ def main():
     p.add_argument("--cores", help="Ignored; kept for compatibility with the R script")
     p.add_argument("--org", help="Ignored; window sequences come from --fasta")
     p.add_argument("--no_plots", action="store_true", help="Skip the PDF plots")
+    p.add_argument("--cluster_method", choices=("reduce", "nms"), default="reduce",
+                   help="reduce: single-linkage merge of sites closer than --clusterdist, one site "
+                        "per cluster (the R script's behaviour); nms: non-maximum suppression, keep "
+                        "the site with most reads, drop sites within --clusterdist of it, repeat")
     opt = p.parse_args()
 
     minreads = int(float(opt.minreads))
@@ -516,25 +567,30 @@ def main():
     by_group = {}
     for r in filtered:
         by_group.setdefault((natural[r[0]], 0 if r[4] == "+" else 1), []).append(r)
-    cluster_of = {}
-    n_clusters = 0
-    for key in sorted(by_group):
-        cur_end = None
-        for r in sorted(by_group[key], key=lambda r: (r[1], r[2])):
-            if cur_end is None or r[1] - cur_end - 1 >= clusterdist:
-                n_clusters += 1
-                cur_end = r[2]
-            else:
-                cur_end = max(cur_end, r[2])
-            cluster_of[id(r)] = n_clusters
+    if opt.cluster_method == "nms":
+        cluster_of = pick_nms(by_group, clusterdist)
+        chosen = set(cluster_of)
+        msg("Sites kept by non-maximum suppression: ", len(chosen))
+    else:
+        cluster_of = {}
+        n_clusters = 0
+        for key in sorted(by_group):
+            cur_end = None
+            for r in sorted(by_group[key], key=lambda r: (r[1], r[2])):
+                if cur_end is None or r[1] - cur_end - 1 >= clusterdist:
+                    n_clusters += 1
+                    cur_end = r[2]
+                else:
+                    cur_end = max(cur_end, r[2])
+                cluster_of[id(r)] = n_clusters
 
-    best = {}
-    for r in filtered:
-        c = cluster_of[id(r)]
-        b = best.get(c)
-        if b is None or r[3] > b[3] or (r[3] == b[3] and (r[2] > b[2] if r[4] == "+" else r[1] < b[1])):
-            best[c] = r
-    chosen = set(id(r) for r in best.values())
+        best = {}
+        for r in filtered:
+            c = cluster_of[id(r)]
+            b = best.get(c)
+            if b is None or r[3] > b[3] or (r[3] == b[3] and (r[2] > b[2] if r[4] == "+" else r[1] < b[1])):
+                best[c] = r
+        chosen = set(id(r) for r in best.values())
     unique = [r for r in filtered if r[4] == "+" and id(r) in chosen] + \
              [r for r in filtered if r[4] == "-" and id(r) in chosen]
     with open(re.sub("bed$", "filteredunique.bed", opt.output), "w") as fo:

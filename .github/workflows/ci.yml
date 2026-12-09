@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: remove_random_priming.py unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Base branch copy of the script (default output must not change)
+        run: |
+          base=${{ github.event.pull_request.base.sha || 'origin/main' }}
+          git show "$base:bin/remove_random_priming.py" > "$RUNNER_TEMP/base_remove_random_priming.py"
+      - name: Unit tests
+        env:
+          BASE_SCRIPT: ${{ runner.temp }}/base_remove_random_priming.py
+        run: python -m unittest discover -s tests -v
+
+  nextflow:
+    name: RANDOM_PRIMING module (Nextflow ${{ matrix.nxf }}, cluster_method ${{ matrix.method }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        nxf: ["24.10.5"]
+        method: [reduce, nms]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: nf-core/setup-nextflow@v2
+        with:
+          version: ${{ matrix.nxf }}
+      - name: Run the module
+        working-directory: tests/random_priming
+        run: |
+          python3 make_data.py
+          cp -r ../../bin bin
+          nextflow run main.nf -profile docker --cluster_method ${{ matrix.method }} --outdir results
+      - name: Check the sites
+        working-directory: tests/random_priming
+        run: |
+          ls results/polyaclusters
+          grep -- '--cluster_method ${{ matrix.method }}' work/*/*/.command.sh
+          diff results/polyaclusters/merged_polya.filteredunique.bed expected_${{ matrix.method }}.bed
+
+  pipeline-params:
+    name: Pipeline parameter checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: nf-core/setup-nextflow@v2
+        with:
+          version: "24.10.5"
+      - name: Default cluster_method is reduce
+        run: nextflow config -flat . | grep -x "params.cluster_method = 'reduce'"
+      - name: Flow schema is valid JSON and lists cluster_method
+        run: python3 -c "import json; s = json.load(open('flow/schema.json')); p = [g['params'] for g in s['inputs'] if 'cluster_method' in g.get('params', {})][0]['cluster_method']; assert p['valid'] == ['reduce', 'nms'] and p['default'] == 'reduce', p"
+      - name: An unknown cluster_method stops the run
+        run: |
+          set +e
+          nextflow run main.nf -preview --input 'testdata/*.fastq.gz' --fasta genome.fa --gtf genes.gtf --cluster_method single > out.txt 2>&1
+          code=$?
+          cat out.txt
+          [ $code -ne 0 ] && grep -q "cluster_method must be 'reduce' or 'nms'" out.txt
