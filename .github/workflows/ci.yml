@@ -48,7 +48,7 @@ jobs:
         run: |
           python3 make_data.py
           cp -r ../../bin bin
-          nextflow run main.nf -profile docker --cluster_method ${{ matrix.method }} --outdir results
+          nextflow run main.nf -c ../../nextflow.config -c test.config -profile docker --cluster_method ${{ matrix.method }} --outdir results
       - name: Check the sites
         working-directory: tests/random_priming
         run: |
