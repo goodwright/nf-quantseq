@@ -13,7 +13,7 @@ include {
     UCSC_BEDGRAPHTOBIGWIG as UCSC_BEDGRAPHTOBIGWIG_NEG
 } from '../../modules/nf-core/modules/ucsc/bedgraphtobigwig/main.nf'
 include { BEDTOOLS_BAMTOBED } from '../../modules/nf-core/modules/bedtools/bamtobed/main.nf'
-include { BEDTOOLS_WINDOW } from '../../modules/local/bedtools_window.nf'
+include { COUNT_PAS_READS } from '../../modules/local/count_pas_reads.nf'
 include { AWK as BEDGRAPHCONVERT_AWK } from '../../modules/local/awk.nf'
 
 workflow GENERATE_COUNT_TABLE {
@@ -115,13 +115,14 @@ workflow GENERATE_COUNT_TABLE {
         ch_bam
     )
 
-    BEDTOOLS_WINDOW(
+    // Each read counted once, at its 3' end, at the nearest site (bin/count_pas_reads.py)
+    COUNT_PAS_READS(
         polya_bed.collect(),
         BEDTOOLS_BAMTOBED.out.bed
     )
 
     BEDGRAPHCONVERT_AWK(
-        BEDTOOLS_WINDOW.out.overlap,
+        COUNT_PAS_READS.out.overlap,
         '{{OFS="\t"}}{{if($6 == "+") {{print $1, $2, $3, $10}} else {{print $1, $2, $3, -$10}}}}',
         '| sort -k1,1 -k2,2n'
     )
@@ -134,6 +135,6 @@ workflow GENERATE_COUNT_TABLE {
         [ meta, (files instanceof List ? files : [files]).find{ it.name.endsWith('ReadsPerGene.out.tab') } ]
     }                                                                               // channel: [ val(meta), path(ReadsPerGene.out.tab) ]
     dedup_log = ch_dedup_log                   // channel: [ val(meta), path(umi_tools dedup log) ], UMIs only
-    counts   = BEDTOOLS_WINDOW.out.overlap     // channel: [ val(meta), path(PAS counts bed) ]
+    counts   = COUNT_PAS_READS.out.overlap     // channel: [ val(meta), path(PAS counts bed) ]
     bedgraph = BEDGRAPHCONVERT_AWK.out.file    // channel: [ val(meta), path(signed counts bedgraph) ]
 }
