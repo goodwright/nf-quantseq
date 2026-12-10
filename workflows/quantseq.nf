@@ -18,6 +18,9 @@ workflow QUANTSEQ {
     // ==========
 
     if (!params.input) { exit 1, "Required parameter not specified: --input" }
+    if (!(params.cluster_method in ['reduce', 'nms'])) {
+        exit 1, "--cluster_method must be 'reduce' or 'nms', not '${params.cluster_method}'"
+    }
 
     // --input is either a samplesheet CSV (what Flow passes: sample,fastq_1[,fastq_2])
     // or a FASTQ glob (e.g. 'testdata/*.fastq.gz') for command-line use.

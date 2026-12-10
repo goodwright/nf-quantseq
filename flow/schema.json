@@ -164,6 +164,16 @@
                     "type": "number",
                     "default": 200
                 },
+                "cluster_method": {
+                    "name": "Site clustering method",
+                    "description": "How polyA sites closer than the cluster distance are reduced to one. reduce: merge them by single linkage and keep the site with most reads per cluster (the original behaviour); in dense 3' regions clusters chain across kilobases and real sites are lost. nms: non-maximum suppression; keep the site with most reads, drop sites within the cluster distance of it, and repeat, so a site is dropped only next to a stronger one.",
+                    "type": "string",
+                    "valid": [
+                        "reduce",
+                        "nms"
+                    ],
+                    "default": "reduce"
+                },
                 "skip_apa": {
                     "name": "Skip APA quantification",
                     "description": "Do not run the APA quantification step.",
