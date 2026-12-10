@@ -118,7 +118,8 @@ multimapping fell from 32% to 22%, with almost no loss of other reads.
 | Parameter | Default | Description |
 |---|---|---|
 | `--minreads` | 2 | Min reads for a PAS cluster |
-| `--clusterdist` | 200 | Distance (nt) for merging PAS and assigning reads |
+| `--clusterdist` | 200 | Distance (nt) for merging PAS, and the most a read end may lie upstream of the site it is counted at |
+| `--count_downstream` | 20 | The most a read end may lie past (downstream of) the site it is counted at; see PAS read counts |
 | `--pas` / `--apa` / `--nopas` | 0.5 / 0.4 / 0.3 | Internal priming A-content thresholds |
 | `--reverse_complement` | false | Reads are antisense and start with poly(T); see Read structure |
 | `--pas_at_read_start` | false | Reads are antisense and start at the polyA site (REV, custom primer) |
@@ -152,6 +153,20 @@ so multi-copy rRNA is under-counted in `pct_rRNA`. `pct_duplication` is
 reported as NA: without UMIs, duplicate rates on 3' end data mostly reflect
 expression, not PCR duplication.
 
+## PAS read counts
+
+`GENERATE_COUNT_TABLE` counts each uniquely mapped read once, at its 3' end (the
+last aligned base on its strand, the same end the polyA coverage uses), with
+`bin/count_pas_reads.py`. The read goes to the nearest site on its strand: one at
+most `--clusterdist` nt downstream of the read end, or at most `--count_downstream`
+nt upstream of it (polyA read ends scatter a few nt either side of the site they
+were called from); on equal distances the downstream site wins. Reads with no site
+in reach are not counted. Earlier versions counted every read block that overlapped
+a site's upstream window (`bedtools window` on `bamtobed -split`), so a read crossing
+two windows counted twice and a spliced read once per block, and PAS-assigned
+reads could exceed uniquely mapped reads. The count files keep their name
+(`<sample>.polya_trimmed_window_<sites>.bed`) and format (site columns + count).
+
 ## APA quantification
 
 `APA_QUANTIFY` (`modules/local/apa_quantify.nf`, `bin/apa_quantify.R`) combines
@@ -164,8 +179,15 @@ the per-sample PAS counts from `GENERATE_COUNT_TABLE` and writes to `results/apa
 - `apa.gene_apa.tsv`: per gene and sample, the proximal and distal reads,
   `distal_usage` = distal / (proximal + distal), `log2_distal_proximal`, and the
   read-weighted mean PAS position relative to the proximal PAS (absolute and
-  scaled 0-1)
-- `apa.apa_summary.tsv`: per-sample summary
+  scaled 0-1). Proximal and distal here are the first and last 3' UTR PAS with
+  at least `--apa_min_pas_reads` over the run, so a weak edge site can flip a gene
+  between 0 and 1 and the value depends on the site set. `top2_distal_usage` is
+  more robust: distal / (proximal + distal) over the gene's two most-used PAS
+  (reads summed over all samples), ordered 5' to 3', reported when those two
+  have at least `--apa_min_gene_reads` in the sample; `top2_proximal_pos` and
+  `top2_distal_pos` give the two sites
+- `apa.apa_summary.tsv`: per-sample summary, including `median_distal_usage` and
+  `median_top2_distal_usage`
 
 Differential APA between conditions is not done in the pipeline yet; the
 count matrix is designed to feed DEXSeq/DRIMSeq-style tests downstream.

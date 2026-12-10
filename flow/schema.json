@@ -164,6 +164,12 @@
                     "type": "number",
                     "default": 200
                 },
+                "count_downstream": {
+                    "name": "Read end past a site (nt)",
+                    "description": "Each read is counted once, at its 3' end, at the nearest polyA site on its strand: a site up to the cluster distance downstream of the read end, or up to this many nt upstream of it (the read ends just past the site, as polyA read ends scatter around a site).",
+                    "type": "number",
+                    "default": 20
+                },
                 "skip_apa": {
                     "name": "Skip APA quantification",
                     "description": "Do not run the APA quantification step.",
@@ -270,7 +276,7 @@
             "name": "Per-sample PAS counts",
             "description": "Reads per polyA site cluster for each sample.",
             "filetype": "bed",
-            "process": "BEDTOOLS_WINDOW"
+            "process": "COUNT_PAS_READS"
         },
         {
             "name": "Per-sample PAS bedgraph",

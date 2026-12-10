@@ -4,7 +4,8 @@
 #
 # Inputs
 #   --counts        comma-separated list of per-sample count files, the output of
-#                   `bedtools window -a <annotated PAS clusters> -b <reads> -c`
+#                   count_pas_reads.py on the annotated PAS clusters (each read
+#                   counted once, at its 3' end)
 #                   (10 columns: chr, start, end, name, score, strand, gene_id,
 #                   gene_name, region, count)
 #   --samples       comma-separated sample names, same order as --counts
@@ -25,7 +26,14 @@
 #                                 n_pas, total reads, proximal/distal reads,
 #                                 distal usage (distal / (proximal + distal)),
 #                                 log2 distal/proximal ratio and weighted mean
-#                                 PAS position relative to the proximal PAS (nt)
+#                                 PAS position relative to the proximal PAS (nt);
+#                                 then top-2 distal usage: distal / (proximal + distal)
+#                                 over the gene's two most-used PAS (by reads summed
+#                                 over all samples), ordered 5'->3', reported when
+#                                 those two have >= --min_gene_reads in the sample.
+#                                 The first-vs-last-PAS distal usage swings with weak
+#                                 edge sites, so it depends on the site set; the
+#                                 top-2 measure does much less.
 #   <prefix>.apa_summary.tsv      per-sample summary
 
 suppressPackageStartupMessages(library(optparse))
@@ -115,8 +123,11 @@ fwrite(usage, paste0(opt$prefix, ".pas_usage.tsv"), sep = "\t", na = "NA", quote
 gl <- if (opt$utr3_only) genic[region == "UTR3"] else copy(genic)
 gl[, `:=`(pas_rank = seq_len(.N), n_pas = .N), by = gene_id]
 gl <- gl[n_pas >= 2]
+# Rank PAS by reads summed over all samples (ties: the 3'-most) for the top-2 measure
+gl[, run_reads := rowSums(.SD), .SDcols = samples]
+gl[, top_rank := frank(list(-run_reads, -ord), ties.method = "first"), by = gene_id]
 
-gene_long <- melt(gl, id.vars = c("gene_id", "gene_name", "strand", "pas_pos", "pas_rank", "n_pas"),
+gene_long <- melt(gl, id.vars = c("gene_id", "gene_name", "strand", "pas_pos", "pas_rank", "n_pas", "top_rank"),
                   measure.vars = samples, variable.name = "sample", value.name = "reads",
                   variable.factor = FALSE)
 
@@ -127,6 +138,11 @@ gene_apa <- gene_long[, {
   prox     <- reads[pas_rank == 1L]
   dist     <- reads[pas_rank == max(pas_rank)]
   ok       <- tot >= opt$min_gene_reads
+  t2       <- which(top_rank <= 2L)
+  t2       <- t2[order(pas_rank[t2])]
+  prox2    <- reads[t2[1]]
+  dist2    <- reads[t2[2]]
+  ok2      <- (prox2 + dist2) >= opt$min_gene_reads && (prox2 + dist2) > 0
   list(
     n_pas                   = n_pas[1],
     utr_span_nt             = max(dist_nt),
@@ -136,7 +152,12 @@ gene_apa <- gene_long[, {
     distal_usage            = if (ok && (prox + dist) > 0) dist / (prox + dist) else NA_real_,
     log2_distal_proximal    = if (ok) log2((dist + 1) / (prox + 1)) else NA_real_,
     weighted_mean_pos_nt    = if (ok) sum(reads * dist_nt) / tot else NA_real_,
-    relative_mean_pos       = if (ok && max(dist_nt) > 0) sum(reads * dist_nt) / tot / max(dist_nt) else NA_real_
+    relative_mean_pos       = if (ok && max(dist_nt) > 0) sum(reads * dist_nt) / tot / max(dist_nt) else NA_real_,
+    top2_proximal_pos       = pas_pos[t2[1]],
+    top2_distal_pos         = pas_pos[t2[2]],
+    top2_proximal_reads     = prox2,
+    top2_distal_reads       = dist2,
+    top2_distal_usage       = if (ok2) dist2 / (prox2 + dist2) else NA_real_
   )
 }, by = .(gene_id, gene_name, sample)]
 setorder(gene_apa, gene_id, sample)
@@ -152,7 +173,9 @@ summary_dt <- data.table(
   pas_detected        = sapply(samples, function(s) sum(counts[[s]] > 0)),
   genes_multi_pas     = uniqueN(multi$gene_id),
   genes_apa_quantified = sapply(samples, function(s) gene_apa[sample == s & !is.na(distal_usage), .N]),
-  median_distal_usage = sapply(samples, function(s) gene_apa[sample == s, median(distal_usage, na.rm = TRUE)])
+  median_distal_usage = sapply(samples, function(s) gene_apa[sample == s, median(distal_usage, na.rm = TRUE)]),
+  genes_top2_quantified = sapply(samples, function(s) gene_apa[sample == s & !is.na(top2_distal_usage), .N]),
+  median_top2_distal_usage = sapply(samples, function(s) gene_apa[sample == s, median(top2_distal_usage, na.rm = TRUE)])
 )
 fwrite(summary_dt, paste0(opt$prefix, ".apa_summary.tsv"), sep = "\t", na = "NA", quote = FALSE)
 

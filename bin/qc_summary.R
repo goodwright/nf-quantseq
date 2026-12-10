@@ -8,7 +8,7 @@
 #   --cutadapt     cutadapt logs from adapter trimming (raw read counts)
 #   --star_logs    STAR Log.final.out from the final alignment
 #   --gene_counts  STAR ReadsPerGene.out.tab from the final alignment
-#   --pas_counts   per-sample PAS count beds (bedtools window -c output)
+#   --pas_counts   per-sample PAS count beds (count_pas_reads.py: site columns + read count)
 #   --dedup_logs   umi_tools dedup logs from the final alignment (UMI data only)
 #   --gtf          annotation, used to find rRNA genes
 #
