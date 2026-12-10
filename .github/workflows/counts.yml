@@ -86,4 +86,7 @@ jobs:
           nextflow config -flat . | grep -x "params.count_downstream = 20"
           python3 -c "import json; s = json.load(open('flow/schema.json')); assert any('count_downstream' in g.get('params', {}) for g in s['inputs']); assert any(o.get('process') == 'COUNT_PAS_READS' for o in s['outputs'])"
       - name: The pipeline still compiles (preview)
-        run: nextflow run main.nf -preview --input 'testdata/*.fastq.gz' --fasta genome.fa --gtf genes.gtf
+        run: |
+          printf '>chr1\nACGT\n' > genome.fa
+          printf 'chr1\tt\tgene\t1\t4\t.\t+\t.\tgene_id "g";\n' > genes.gtf
+          nextflow run main.nf -preview --input 'testdata/*.fastq.gz' --fasta genome.fa --gtf genes.gtf
