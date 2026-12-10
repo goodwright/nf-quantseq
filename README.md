@@ -113,12 +113,27 @@ low quality. On GSE164958 (NextSeq 500, mouse QuantSeq REV) about a quarter of
 reads were mostly G; with the option, unique mapping rose from 44% to 51% and
 multimapping fell from 32% to 22%, with almost no loss of other reads.
 
+## Site clustering
+
+After the internal-priming filter, polyA sites on the same strand closer than
+`--clusterdist` are reduced to one. The default, `--cluster_method reduce`, is the
+original script's GenomicRanges `reduce(min.gapwidth = clusterdist)`: sites are
+merged by single linkage and the site with most reads (the 3'-most on ties) is kept
+per cluster. On dense coverage, for example many samples pooled, clusters chain:
+every site within `--clusterdist` of the next joins one cluster, which can span
+kilobases, and real sites with many reads are dropped. `--cluster_method nms` uses
+non-maximum suppression instead: keep the site with most reads (3'-most on ties),
+drop the sites within `--clusterdist` of it, and repeat. A site is then dropped only
+when a stronger one is nearby. Kept sites are as far apart as with `reduce`, so
+reads are still counted at no more than one site.
+
 ## Key parameters
 
 | Parameter | Default | Description |
 |---|---|---|
 | `--minreads` | 2 | Min reads for a PAS cluster |
 | `--clusterdist` | 200 | Distance (nt) for merging PAS, and the most a read end may lie upstream of the site it is counted at |
+| `--cluster_method` | reduce | `reduce` merges PAS closer than `--clusterdist` by single linkage, one site per cluster; `nms` keeps the strongest site and drops weaker ones within `--clusterdist` of it, repeatedly; see Site clustering |
 | `--count_downstream` | 20 | The most a read end may lie past (downstream of) the site it is counted at; see PAS read counts |
 | `--pas` / `--apa` / `--nopas` | 0.5 / 0.4 / 0.3 | Internal priming A-content thresholds |
 | `--reverse_complement` | false | Reads are antisense and start with poly(T); see Read structure |
