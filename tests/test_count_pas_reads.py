@@ -94,6 +94,13 @@ class CountTest(unittest.TestCase):
         read = [("chr1", 1100, 1155, "+")]
         self.assertEqual(run(SITES, read, downstream=20)[0]["PAS2_AATAAA_0.1"], 1)
         self.assertEqual(sum(run(SITES, read, downstream=0)[0].values()), 0)
+        # 21 and 60 nt past site 2, nothing downstream: not counted
+        self.assertEqual(sum(run(SITES, [("chr1", 1100, 1171, "+")])[0].values()), 0)
+        self.assertEqual(sum(run(SITES, [("chr1", 1100, 1210, "+")])[0].values()), 0)
+        # 20 nt past: counted
+        self.assertEqual(run(SITES, [("chr1", 1100, 1170, "+")])[0]["PAS2_AATAAA_0.1"], 1)
+        # minus strand, 12 nt past site 3 (read end 4989 on -): counted at site 3
+        self.assertEqual(run(SITES, [("chr1", 4988, 5060, "-")])[0]["PAS3_AATAAA_0.1"], 1)
         # 210 nt upstream of site 1: out of reach
         self.assertEqual(sum(run(SITES, [("chr1", 700, 790, "+")])[0].values()), 0)
         # exactly 200 nt upstream of site 1 (1-based end 800): in reach
