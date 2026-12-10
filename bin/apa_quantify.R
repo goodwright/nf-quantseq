@@ -143,6 +143,9 @@ gene_apa <- gene_long[, {
   prox2    <- reads[t2[1]]
   dist2    <- reads[t2[2]]
   ok2      <- (prox2 + dist2) >= opt$min_gene_reads && (prox2 + dist2) > 0
+  # reads and dist_nt are integers: multiply as doubles, or reads x distance
+  # past 2^31 (e.g. 1e6 reads 3 kb downstream) overflows to NA
+  wsum     <- sum(as.numeric(reads) * dist_nt)
   list(
     n_pas                   = n_pas[1],
     utr_span_nt             = max(dist_nt),
@@ -151,8 +154,8 @@ gene_apa <- gene_long[, {
     distal_reads            = dist,
     distal_usage            = if (ok && (prox + dist) > 0) dist / (prox + dist) else NA_real_,
     log2_distal_proximal    = if (ok) log2((dist + 1) / (prox + 1)) else NA_real_,
-    weighted_mean_pos_nt    = if (ok) sum(reads * dist_nt) / tot else NA_real_,
-    relative_mean_pos       = if (ok && max(dist_nt) > 0) sum(reads * dist_nt) / tot / max(dist_nt) else NA_real_,
+    weighted_mean_pos_nt    = if (ok) wsum / tot else NA_real_,
+    relative_mean_pos       = if (ok && max(dist_nt) > 0) wsum / tot / max(dist_nt) else NA_real_,
     top2_proximal_pos       = pas_pos[t2[1]],
     top2_distal_pos         = pas_pos[t2[2]],
     top2_proximal_reads     = prox2,
