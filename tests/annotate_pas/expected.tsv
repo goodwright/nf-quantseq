@@ -1,0 +1,6 @@
+name	gene_id	gene_name	region
+PAS_GENE1	ENSG01	GENE1	UTR3
+PAS_ENSG02	ENSG02		UTR3
+PAS_GENE3	ENSG03	GENE3	Gene
+PAS_ENSG04	ENSG04		Gene
+PAS_NOGENE	intergenic	Intergenic	Intergenic

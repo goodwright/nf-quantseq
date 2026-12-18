@@ -123,7 +123,9 @@ workflow GENERATE_COUNT_TABLE {
 
     BEDGRAPHCONVERT_AWK(
         COUNT_PAS_READS.out.overlap,
-        '{{OFS="\t"}}{{if($6 == "+") {{print $1, $2, $3, $10}} else {{print $1, $2, $3, -$10}}}}',
+        // Split on tabs only: gene_name (column 8) is empty for genes without a name,
+        // and awk's default whitespace splitting would shift the count out of $10
+        'BEGIN{{FS=OFS="\t"}}{{if($6 == "+") {{print $1, $2, $3, $10}} else {{print $1, $2, $3, -$10}}}}',
         '| sort -k1,1 -k2,2n'
     )
 

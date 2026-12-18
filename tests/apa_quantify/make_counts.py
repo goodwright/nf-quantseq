@@ -9,8 +9,12 @@ G4 (+): the top site (40 reads) and two tied for second (30 each): the tie goes 
 the 3'-most site. A stronger intronic site is left out (--utr3_only).
 G5 (+): high counts 3 kb apart, so reads x distance passes 2^31 (base gives NA
 for weighted_mean_pos_nt and relative_mean_pos; R integers overflow).
+G6 (+): a gene with no gene_name (empty column 8), two sites; and one intergenic site.
+
+--no-names: every gene_name empty (a file where fread would guess the column logical).
 """
 import os
+import sys
 
 SITES = [  # chr, pos, strand, gene, region, reads S1 S2 S3
     ("1", 1000, "+", "G1", "UTR3", (4, 4, 4)),
@@ -28,9 +32,19 @@ SITES = [  # chr, pos, strand, gene, region, reads S1 S2 S3
     ("2", 7000, "+", "G4", "Intron", (90, 90, 90)),
     ("3", 10000, "+", "G5", "UTR3", (500000, 400000, 3)),
     ("3", 13000, "+", "G5", "UTR3", (1000000, 800000, 4)),
+    ("4", 1000, "+", "G6", "UTR3", (20, 10, 5)),
+    ("4", 1400, "+", "G6", "UTR3", (10, 20, 30)),
+    ("4", 50000, "+", "intergenic", "Intergenic", (15, 15, 15)),
 ]
+NAMES = {"G6": "", "intergenic": "Intergenic"}
+
+
+def name(g):
+    return "" if "--no-names" in sys.argv else NAMES.get(g, "name_" + g)
+
+
 os.makedirs("counts", exist_ok=True)
 for i, s in enumerate(("S1", "S2", "S3")):
     with open("counts/%s.bed" % s, "w") as f:
         for c, p, st, g, reg, n in SITES:
-            f.write("\t".join(map(str, (c, p - 1, p, "PAS", 0, st, g, "name_" + g, reg, n[i]))) + "\n")
+            f.write("\t".join(map(str, (c, p - 1, p, "PAS", 0, st, g, name(g), reg, n[i]))) + "\n")

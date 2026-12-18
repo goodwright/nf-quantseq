@@ -65,7 +65,9 @@ anno_cols <- c("chr", "start", "end", "name", "score", "strand", "gene_id", "gen
 # ==========
 
 read_counts <- function(f, s) {
-  dt <- fread(f, header = FALSE, sep = "\t")
+  # gene_name is empty for genes without a name: keep it character ("" not NA), even
+  # in a file where every name is empty
+  dt <- fread(f, header = FALSE, sep = "\t", colClasses = list(character = 8))
   if (ncol(dt) != 10) stop(f, ": expected 10 columns, found ", ncol(dt))
   setnames(dt, c(anno_cols, "count"))
   dt[, sample := s]
@@ -82,12 +84,12 @@ counts <- dcast(long, pas_id + chr + start + end + strand + pas_pos + gene_id + 
 setcolorder(counts, c("pas_id", "chr", "start", "end", "strand", "pas_pos", "gene_id", "gene_name", "region", samples))
 setorder(counts, chr, start)
 
-fwrite(counts, paste0(opt$prefix, ".pas_counts.tsv"), sep = "\t")
+fwrite(counts, paste0(opt$prefix, ".pas_counts.tsv"), sep = "\t", quote = FALSE)
 
 lib_size <- colSums(as.matrix(counts[, ..samples]))
 cpm <- copy(counts)
 for (s in samples) set(cpm, j = s, value = if (lib_size[[s]] > 0) cpm[[s]] / lib_size[[s]] * 1e6 else NA_real_)
-fwrite(cpm, paste0(opt$prefix, ".pas_cpm.tsv"), sep = "\t")
+fwrite(cpm, paste0(opt$prefix, ".pas_cpm.tsv"), sep = "\t", quote = FALSE)
 
 # ==========
 # PAS usage within genes

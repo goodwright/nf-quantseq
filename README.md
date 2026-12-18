@@ -188,6 +188,9 @@ reads could exceed uniquely mapped reads. The count files keep their name
 the per-sample PAS counts from `GENERATE_COUNT_TABLE` and writes to `results/apa/`:
 
 - `apa.pas_counts.tsv`: PAS x sample raw counts with gene/region annotation
+  (`gene_name` is `Intergenic` for sites outside genes, whose `gene_id` is
+  `intergenic`, and empty for genes that have no name in the annotation; earlier
+  versions also called those `Intergenic`)
 - `apa.pas_cpm.tsv`: the same as CPM of PAS-assigned reads
 - `apa.pas_usage.tsv`: relative usage of each PAS within its gene (genes with
   at least 2 PAS), with PAS ranked 5' to 3'
