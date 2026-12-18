@@ -261,7 +261,10 @@ annotated.mc <- merge(mc, annotations.dt, by = "id")
 
 rosetta.dt <- unique(data.table(gene_id = genes.gr$gene_id, gene_name = genes.gr$gene_name))
 annotated.mc <- merge(annotated.mc, rosetta.dt, by = "gene_id", all.x = TRUE)
-annotated.mc[is.na(gene_name), gene_name := "Intergenic"]
+# Only sites with no gene are named "Intergenic"; a site assigned to a gene that has
+# no gene_name in the annotation (common in Ensembl) gets an empty name
+annotated.mc[gene_id == "intergenic", gene_name := "Intergenic"]
+annotated.mc[is.na(gene_name), gene_name := ""]
 
 stopifnot(nrow(annotated.mc) == nrow(mc))
 stopifnot(all(mc$id %in% annotated.mc$id))

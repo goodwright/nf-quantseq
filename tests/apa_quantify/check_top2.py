@@ -91,4 +91,20 @@ if base:
                 assert rn[k] == v, (suffix, k, rb, rn)
     assert overflowed == 4, overflowed   # G5 S1 and S2, two columns each
     print("base columns unchanged, except", overflowed, "overflow NAs now filled")
+# Gene names, read raw (csv would also read a quoted "" as empty): G6 has no name and
+# must be written as an empty field, not "" or NA; the intergenic site keeps "Intergenic"
+for suffix in ("pas_counts", "pas_cpm", "pas_usage", "gene_apa"):
+    with open(new + "." + suffix + ".tsv") as f:
+        head = f.readline().rstrip("\n").split("\t")
+        gi, gn = head.index("gene_id"), head.index("gene_name")
+        seen = set()
+        for line in f:
+            x = line.rstrip("\n").split("\t")
+            assert len(x) == len(head), (suffix, x)
+            want = {"G6": "", "intergenic": "Intergenic"}.get(x[gi], "name_" + x[gi])
+            assert x[gn] == want, (suffix, x)
+            seen.add(x[gi])
+        assert "G6" in seen, suffix
+        assert ("intergenic" in seen) == (suffix in ("pas_counts", "pas_cpm")), suffix
+print("gene names OK: G6 empty, intergenic named Intergenic")
 print("top-2 distal usage OK:", len(got), "gene x sample rows")

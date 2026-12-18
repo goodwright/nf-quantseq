@@ -41,6 +41,14 @@ jobs:
           grep -- '--upstream 200 --downstream 20' work/*/*/.command.sh
           diff results/counts/S1.polya_trimmed_window_polya_atlas.bed expected.bed
           cat results/counts/S1.polya_trimmed_window_polya_atlas.count_pas_reads.log
+      - name: Check the signed bedgraph (the pipeline's awk program, in its gawk image)
+        working-directory: tests/count_pas_reads
+        run: |
+          python3 awk_program.py > bedgraph.awk
+          cat bedgraph.awk
+          docker run --rm -u $(id -u):$(id -g) -v "$PWD:/w" -w /w quay.io/biocontainers/gawk:5.1.0 \
+            awk -f bedgraph.awk results/counts/S1.polya_trimmed_window_polya_atlas.bed | sort -k1,1 -k2,2n > bedgraph.out
+          diff bedgraph.out expected.bedgraph
 
   apa-quantify:
     name: apa_quantify.R top-2 distal usage
@@ -68,6 +76,32 @@ jobs:
       - name: Check
         working-directory: tests/apa_quantify
         run: python3 check_top2.py new --base base
+      - name: Every gene_name empty (fread must keep the column character, written blank, not NA)
+        working-directory: tests/apa_quantify
+        run: |
+          python3 make_counts.py --no-names
+          docker run --rm -u $(id -u):$(id -g) -v "$PWD/../..:/repo" -w /repo/tests/apa_quantify \
+            docker.io/amchakrabarti/nf-quantseq:latest \
+            Rscript --vanilla ../../bin/apa_quantify.R --counts counts/S1.bed,counts/S2.bed,counts/S3.bed \
+            --samples S1,S2,S3 --prefix nonames --min_pas_reads 10 --min_gene_reads 10 --utr3_only
+          python3 check_no_names.py nonames
+
+  annotate-pas:
+    name: annotate_pas.R gene names
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Annotate test sites in the pipeline image
+        working-directory: tests/annotate_pas
+        run: |
+          python3 make_data.py
+          docker run --rm -u $(id -u):$(id -g) -v "$PWD/../..:/repo" -w /repo/tests/annotate_pas \
+            docker.io/amchakrabarti/nf-quantseq:latest \
+            Rscript --vanilla ../../bin/annotate_pas.R --threads 1 --bed data/sites.bed --gff3 data/genes.gtf --ensembl
+          cat data/sites.annotated.bed
+      - name: Check
+        working-directory: tests/annotate_pas
+        run: python3 check.py
 
   params:
     name: Pipeline parameter checks
