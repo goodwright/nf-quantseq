@@ -89,7 +89,9 @@ if base:
                     overflowed += 1   # the base script's overflow; the new value is checked above
                     continue
                 assert rn[k] == v, (suffix, k, rb, rn)
-    assert overflowed == 4, overflowed   # G5 S1 and S2, two columns each
+    # G5 S1 and S2, two columns each, against a base from before the overflow fix (3426f12);
+    # none against a base that has it (main since PR 15)
+    assert overflowed in (0, 4), overflowed
     print("base columns unchanged, except", overflowed, "overflow NAs now filled")
 # Gene names, read raw (csv would also read a quoted "" as empty): G6 has no name and
 # must be written as an empty field, not "" or NA; the intergenic site keeps "Intergenic"
